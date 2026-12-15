@@ -20,6 +20,23 @@ namespace DocumentSlider
             return await PdfDocument.LoadFromFileAsync(file).AsTask().ConfigureAwait(false);
         }
 
+        static readonly object CacheLock = new object();
+        static string cachedPath;
+        static Task<PdfDocument> cachedOpen;
+
+        /// <summary>Like OpenAsync, but keeps the last document open so stepping through its pages is instant.</summary>
+        public static Task<PdfDocument> OpenCachedAsync(string path)
+        {
+            lock (CacheLock)
+            {
+                if (cachedOpen != null && string.Equals(cachedPath, path, StringComparison.OrdinalIgnoreCase) && !cachedOpen.IsFaulted)
+                    return cachedOpen;
+                cachedPath = path;
+                cachedOpen = OpenAsync(path);
+                return cachedOpen;
+            }
+        }
+
         /// <summary>Page height / width of every page.</summary>
         public static double[] Ratios(PdfDocument doc)
         {

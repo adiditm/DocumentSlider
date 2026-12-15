@@ -92,7 +92,7 @@ namespace DocumentSlider
             msg.Text = "Memuat PDF…";
             try
             {
-                doc = await PdfDoc.OpenAsync(item.Path);
+                doc = await PdfDoc.OpenCachedAsync(item.Path);
                 if (released) return;
                 uint n = doc.PageCount;
                 if (n == 0) { msg.Text = "PDF ini tidak berisi halaman."; return; }
@@ -112,6 +112,20 @@ namespace DocumentSlider
                 Schedule();
                 sv.Focus();
                 ShowBadge();
+                if (StartPage > 0)
+                {
+                    int target = Math.Min(StartPage, slots.Count - 1);
+                    // wait until the window has its final size, then jump to that page
+                    await Dispatcher.InvokeAsync(() =>
+                    {
+                        sv.UpdateLayout();
+                        Relayout();
+                        sv.UpdateLayout();
+                        sv.ScrollToVerticalOffset(OffsetOfPage(target));
+                    }, DispatcherPriority.Loaded);
+                    Schedule();
+                    ShowBadge();
+                }
             }
             catch (Exception ex)
             {
@@ -251,16 +265,32 @@ namespace DocumentSlider
             }
         }
 
+        double OffsetOfPage(int page)
+        {
+            double y = stack.Margin.Top;
+            for (int i = 0; i < page && i < slots.Count; i++) y += slots[i].Frame.Height + slots[i].Frame.Margin.Bottom;
+            return y - stack.Margin.Top;
+        }
+
+        public override int CurrentPage
+        {
+            get
+            {
+                if (slots.Count == 0) return 0;
+                double mid = sv.VerticalOffset + sv.ViewportHeight / 2, y = stack.Margin.Top;
+                for (int i = 0; i < slots.Count; i++)
+                {
+                    y += slots[i].Frame.Height + slots[i].Frame.Margin.Bottom;
+                    if (y >= mid) return i;
+                }
+                return slots.Count - 1;
+            }
+        }
+
         void ShowBadge()
         {
             if (slots.Count == 0 || released) return;
-            double mid = sv.VerticalOffset + sv.ViewportHeight / 2, y = stack.Margin.Top;
-            int page = slots.Count;
-            for (int i = 0; i < slots.Count; i++)
-            {
-                y += slots[i].Frame.Height + slots[i].Frame.Margin.Bottom;
-                if (y >= mid) { page = i + 1; break; }
-            }
+            int page = CurrentPage + 1;
             badgeText.Text = "Halaman " + page + " / " + slots.Count + (Math.Abs(zoom - 1) > 0.01 ? "   •   " + Math.Round(zoom * 100) + "%" : "");
             badge.Visibility = Visibility.Visible;
             badgeTimer.Stop();

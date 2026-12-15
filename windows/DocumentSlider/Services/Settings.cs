@@ -8,6 +8,8 @@ namespace DocumentSlider
     public sealed class SettingsData
     {
         public int Mask { get; set; } = Kinds.All;
+        /// <summary>True: a PDF is shown as one slide per page. False: one scrolling document.</summary>
+        public bool PdfSlide { get; set; }
         public string LastFolder { get; set; }
         public List<string> Recent { get; set; } = new List<string>();
         public List<string> ExtraRoots { get; set; } = new List<string>();

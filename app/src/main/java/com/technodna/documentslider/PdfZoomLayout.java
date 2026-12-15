@@ -153,6 +153,13 @@ public class PdfZoomLayout extends FrameLayout {
         pageListener = l;
     }
 
+    /** Page (0-based) to scroll to after the next open(); used when switching from slide to scroll mode. */
+    public void setStartPage(int p) {
+        startPage = p;
+    }
+
+    private int startPage;
+
     // ------------------------------------------------------------------ lifecycle
 
     public void open(final Uri uri) {
@@ -190,6 +197,8 @@ public class PdfZoomLayout extends FrameLayout {
                                 for (int i = 0; i < ratios.length; i++) ratios[i] = r0;
                                 if (d.pageCount == 0) showMessage("PDF kosong");
                                 applyWidth(0f);
+                                if (startPage > 0 && startPage < d.pageCount) lm.scrollToPositionWithOffset(startPage, 0);
+                                startPage = 0;
                                 post(new Runnable() {
                                     @Override
                                     public void run() {

@@ -91,6 +91,66 @@ public final class PdfDoc {
         }
     }
 
+    /**
+     * Renders a page so that its longer edge is about longEdge pixels (whole page fits, nothing is cropped).
+     */
+    public Bitmap renderFit(int page, int longEdge) {
+        synchronized (LOCK) {
+            if (closed || page < 0 || page >= pageCount) return null;
+            PdfRenderer.Page p = renderer.openPage(page);
+            try {
+                float ratio = p.getWidth() == 0 ? 1.414f : (float) p.getHeight() / p.getWidth();
+                int w = ratio > 1f ? Math.round(longEdge / ratio) : longEdge;
+                return renderPage(p, w);
+            } finally {
+                p.close();
+            }
+        }
+    }
+
+    // ---- single-entry cache for slide mode: consecutive pages of one PDF reuse the same open document.
+    private static String cachedKey;
+    private static PdfDoc cachedDoc;
+
+    private static PdfDoc cached(Context c, Uri uri) {
+        String k = uri.toString();
+        if (cachedDoc != null && !cachedDoc.closed && k.equals(cachedKey)) return cachedDoc;
+        if (cachedDoc != null) cachedDoc.close();
+        cachedDoc = null;
+        cachedKey = null;
+        try {
+            cachedDoc = open(c, uri);
+            cachedKey = k;
+        } catch (IOException e) {
+            return null;
+        }
+        return cachedDoc;
+    }
+
+    /** Page count of a PDF, or 0 if it cannot be opened (damaged / password protected). */
+    public static int pageCountOf(Context c, Uri uri) {
+        synchronized (LOCK) {
+            PdfDoc d = cached(c, uri);
+            return d == null ? 0 : d.pageCount;
+        }
+    }
+
+    /** Opens (or reuses) the PDF and renders one page. Safe to call from any thread. */
+    public static Bitmap renderCached(Context c, Uri uri, int page, int longEdge) {
+        synchronized (LOCK) {
+            PdfDoc d = cached(c, uri);
+            return d == null ? null : d.renderFit(page, longEdge);
+        }
+    }
+
+    public static void releaseCache() {
+        synchronized (LOCK) {
+            if (cachedDoc != null) cachedDoc.close();
+            cachedDoc = null;
+            cachedKey = null;
+        }
+    }
+
     public void close() {
         synchronized (LOCK) {
             if (closed) return;

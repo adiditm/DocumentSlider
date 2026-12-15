@@ -19,6 +19,11 @@ namespace DocumentSlider
         public abstract void Open(MediaItem item);
         public virtual void Release() { }
 
+        /// <summary>PDF scroll view: page (0-based) in the middle of the window.</summary>
+        public virtual int CurrentPage => 0;
+        /// <summary>PDF scroll view: page (0-based) to scroll to once the document is loaded.</summary>
+        public int StartPage;
+
         /// <summary>Raised for keys the embedded browser swallowed (ArrowLeft, ArrowRight, Escape, F11).</summary>
         public event Action<string> KeyPressed;
         protected void RaiseKey(string k) => KeyPressed?.Invoke(k);
@@ -33,7 +38,8 @@ namespace DocumentSlider
         readonly Grid host = new Grid { Background = new SolidColorBrush(Color.FromRgb(0x1A, 0x1A, 0x1A)), ClipToBounds = true };
         readonly Border toolbar;
         readonly TextBlock nameText;
-        readonly Button prevBtn, nextBtn;
+        readonly Button prevBtn, nextBtn, modeBtn;
+        bool slide;
         bool fullscreen;
         WindowState prevState;
         WindowStyle prevStyle;
@@ -62,7 +68,12 @@ namespace DocumentSlider
             var full = Theme.Btn("⛶", Theme.OnDark, ToggleFullscreen, "Layar penuh (F11)");
             var close = Theme.Btn("✕", Theme.OnDark, Close, "Tutup (Esc)");
             foreach (var b in new[] { prevBtn, nextBtn }) { DockPanel.SetDock(b, Dock.Left); bar.Children.Add(b); }
-            foreach (var b in new[] { close, full, fit, zoomIn, zoomOut }) { DockPanel.SetDock(b, Dock.Right); bar.Children.Add(b); }
+            slide = Settings.Data.PdfSlide;
+            modeBtn = Theme.Btn("", Theme.OnDark, ToggleMode, "PDF: ganti antara scroll per dokumen dan satu slide per halaman (P)");
+            bool anyPdf = items.Exists(m => m.Kind == Kinds.Pdf);
+            modeBtn.Visibility = anyPdf ? Visibility.Visible : Visibility.Collapsed;
+            UpdateModeButton();
+            foreach (var b in new[] { close, full, fit, zoomIn, zoomOut, modeBtn }) { DockPanel.SetDock(b, Dock.Right); bar.Children.Add(b); }
             nameText = new TextBlock
             {
                 Foreground = Brushes.White,
@@ -85,45 +96,91 @@ namespace DocumentSlider
             PreviewTouchDown += OnTouchDown;
             PreviewTouchUp += OnTouchUp;
             Closed += (s, e) => current?.Release();
-            Loaded += (s, e) => ShowIndex(Math.Max(0, Math.Min(start, items.Count - 1)), 0);
+            Loaded += (s, e) => ShowIndex(Math.Max(0, Math.Min(start, items.Count - 1)), 0, 0, false);
         }
 
         // ------------------------------------------------------------------ navigation
 
+        /// <summary>In slide mode a step moves one PDF page; past the first/last page it moves to the next/previous document.</summary>
         void Step(int d)
         {
+            if (current is PdfPageView pv && pv.Count > 0)
+            {
+                int np = pv.Page + d;
+                if (np >= 0 && np < pv.Count) { ShowIndex(index, d, np, true); return; }
+            }
             int n = index + d;
             if (n < 0 || n >= items.Count) return;
-            ShowIndex(n, d);
+            // going back into a PDF in slide mode lands on its last page
+            int page = (d < 0 && slide && items[n].Kind == Kinds.Pdf) ? -1 : 0;
+            ShowIndex(n, d, page, false);
         }
 
-        void ShowIndex(int i, int dir)
+        void ToggleMode()
+        {
+            int page = 0;
+            if (current is PdfPageView pv) page = Math.Max(0, pv.Page);
+            else if (current is PdfDocView dv) page = dv.CurrentPage;
+            slide = !slide;
+            Settings.Data.PdfSlide = slide;
+            Settings.Save();
+            UpdateModeButton();
+            if (index >= 0 && items[index].Kind == Kinds.Pdf) ShowIndex(index, 0, page, true);
+        }
+
+        void UpdateModeButton()
+        {
+            modeBtn.Content = slide ? "PDF: Slide ⇄" : "PDF: Scroll ⇄";
+        }
+
+        /// <summary>Header text and prev/next buttons for the current document (and page, in slide mode).</summary>
+        void UpdateChrome()
+        {
+            if (index < 0) return;
+            var it = items[index];
+            var pv = current as PdfPageView;
+            bool pages = pv != null && pv.Count > 0;
+            string t = it.Name + "     •     " + (index + 1) + " / " + items.Count;
+            if (pages) t += "     •     Halaman " + (pv.Page + 1) + " / " + pv.Count;
+            nameText.Text = t;
+            Title = it.Name + " – Document Slider";
+            prevBtn.IsEnabled = index > 0 || (pages && pv.Page > 0);
+            nextBtn.IsEnabled = index < items.Count - 1 || (pages && pv.Page < pv.Count - 1);
+        }
+
+        void ShowIndex(int i, int dir, int page, bool force)
         {
             if (items.Count == 0) return;
             i = Math.Max(0, Math.Min(i, items.Count - 1));
-            if (i == index && current != null) return;
+            if (!force && i == index && current != null) return;
             index = i;
             var it = items[i];
 
             if (current != null)
             {
                 current.KeyPressed -= OnViewKey;
+                if (current is PdfPageView old) old.Resolved -= UpdateChrome;
                 current.Release();
                 host.Children.Remove(current);
             }
             DocViewBase v;
             if (it.Kind == Kinds.Image) v = new ImageDocView();
-            else if (it.Kind == Kinds.Pdf) v = new PdfDocView();
+            else if (it.Kind == Kinds.Pdf)
+            {
+                if (slide)
+                {
+                    var pv = new PdfPageView(page);
+                    pv.Resolved += UpdateChrome;
+                    v = pv;
+                }
+                else v = new PdfDocView { StartPage = Math.Max(0, page) };
+            }
             else v = new WordDocView();
             v.KeyPressed += OnViewKey;
             current = v;
             host.Children.Add(v);
             v.Open(it);
-
-            nameText.Text = it.Name + "     •     " + (i + 1) + " / " + items.Count;
-            Title = it.Name + " – Document Slider";
-            prevBtn.IsEnabled = i > 0;
-            nextBtn.IsEnabled = i < items.Count - 1;
+            UpdateChrome();
 
             if (dir != 0 && !(v is WordDocView))
             {
@@ -165,6 +222,9 @@ namespace DocumentSlider
                     return true;
                 case "F11":
                     ToggleFullscreen(); return true;
+                case "P":
+                    if (modeBtn.Visibility == Visibility.Visible) { ToggleMode(); return true; }
+                    return false;
                 case "Add":
                 case "OemPlus":
                     current?.ZoomBy(1.25); return true;

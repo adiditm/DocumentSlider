@@ -19,5 +19,8 @@ dotnet publish -c Release -r win-x64 --self-contained true -o ..\publish ^
 - Argumen baris perintah: `DocumentSlider.exe <file atau folder>`, `--picker`, `--albums`, `--album=NAMA`.
 - Bisa dipakai lewat Explorer: klik kanan file -> Buka dengan -> DocumentSlider.exe.
 
+PDF punya dua mode tampilan, diganti dengan tombol **PDF: Scroll / Slide** di viewer (Windows: tombol P; pilihan diingat): **Scroll** = satu dokumen yang di-scroll, **Slide** = satu slide per halaman, geser kiri-kanan pindah halaman lalu lanjut ke file berikutnya.
+
 Fitur yang sama di kedua versi: buka folder sebagai thumbnail (urut nama), viewer layar penuh dengan geser kiri-kanan,
 filter Gambar/PDF/Dokumen, pilih folder untuk mempersempit pencarian, dan album dengan urutan manual.
+
