@@ -22,5 +22,6 @@ dotnet publish -c Release -r win-x64 --self-contained true -o ..\publish ^
 PDF punya dua mode tampilan, diganti dengan tombol **PDF: Scroll / Slide** di viewer (Windows: tombol P; pilihan diingat): **Scroll** = satu dokumen yang di-scroll, **Slide** = satu slide per halaman, geser kiri-kanan pindah halaman lalu lanjut ke file berikutnya.
 
 Fitur yang sama di kedua versi: buka folder sebagai thumbnail (urut nama), viewer layar penuh dengan geser kiri-kanan,
-filter Gambar/PDF/Dokumen, pilih folder untuk mempersempit pencarian, dan album dengan urutan manual.
+filter Gambar/PDF/Dokumen, pilih folder untuk mempersempit pencarian, album dengan urutan manual, serta **anotasi pensil free-form**
+(tersedia di gambar, PDF mode Scroll/Slide, dan dokumen Word; pilihan warna preset & kustom, ketebalan garis, Undo, Hapus, tersimpan otomatis per file tanpa mengubah file asli; di Windows tekan `A` untuk anotasi dan `Ctrl+Z` untuk Undo).
 

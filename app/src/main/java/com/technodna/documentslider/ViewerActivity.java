@@ -1,8 +1,11 @@
 package com.technodna.documentslider;
 
+import android.app.AlertDialog;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
@@ -10,6 +13,9 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -29,7 +35,13 @@ import java.util.Map;
  */
 public class ViewerActivity extends AppCompatActivity {
     public static final String EXTRA_START = "start";
-    private static final String PREFS = "viewer", KEY_SLIDE = "pdfSlide";
+    private static final String PREFS = "viewer", KEY_SLIDE = "pdfSlide", KEY_COLOR = "annColor", KEY_WIDTH = "annWidth";
+    private static final int[] PALETTE = {
+            0xFFE53935, 0xFF1E88E5, 0xFF43A047, 0xFFFDD835,
+            0xFFFB8C00, 0xFF8E24AA, 0xFF111111, 0xFFFFFFFF
+    };
+    private static final float[] WIDTHS = {0.0035f, 0.007f, 0.014f};
+    private static final String[] WIDTH_LABELS = {"Tipis", "Sedang", "Tebal"};
 
     /** Page counts of PDFs, so switching modes again does not reopen every file. */
     private static final Map<String, Integer> PAGE_COUNTS = new HashMap<>();
@@ -37,14 +49,21 @@ public class ViewerActivity extends AppCompatActivity {
     private List<MediaItem> items;
     private List<Slide> slides = new ArrayList<>();
     private ViewPager2 pager;
-    private TextView top, bottom, modeBtn, busy;
-    private boolean chrome = true, slideMode, hasPdf;
+    private ViewerAdapter adapter;
+    private TextView top, bottom, modeBtn, annotateBtn, busy, customColorBtn;
+    private LinearLayout annotateBar;
+    private final List<View> swatchViews = new ArrayList<>();
+    private final List<TextView> widthBtns = new ArrayList<>();
+    private boolean chrome = true, slideMode, hasPdf, annotating;
+    private int penColor = PALETTE[0];
+    private float penWidth = WIDTHS[1];
+    private float density;
     private int buildToken;
     private final int[] pdfPage = {-1, 0};
     private final Runnable autoHide = new Runnable() {
         @Override
         public void run() {
-            setChrome(false);
+            if (!annotating) setChrome(false);
         }
     };
 
@@ -67,7 +86,10 @@ public class ViewerActivity extends AppCompatActivity {
         }
         start = Math.max(0, Math.min(items.size() - 1, start));
         for (MediaItem m : items) hasPdf |= m.pdf;
-        slideMode = hasPdf && getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_SLIDE, false);
+        SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
+        slideMode = hasPdf && sp.getBoolean(KEY_SLIDE, false);
+        penColor = sp.getInt(KEY_COLOR, PALETTE[0]);
+        penWidth = sp.getFloat(KEY_WIDTH, WIDTHS[1]);
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
@@ -78,11 +100,26 @@ public class ViewerActivity extends AppCompatActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT));
 
         float d = getResources().getDisplayMetrics().density;
+        density = d;
         top = overlay(d);
         FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         tlp.topMargin = (int) (12 * d);
         root.addView(top, tlp);
+
+        LinearLayout topActions = new LinearLayout(this);
+        topActions.setOrientation(LinearLayout.HORIZONTAL);
+        topActions.setGravity(Gravity.CENTER_VERTICAL);
+
+        annotateBtn = overlay(d);
+        annotateBtn.setText("✏ Anotasi");
+        annotateBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                setAnnotating(!annotating);
+            }
+        });
+        topActions.addView(annotateBtn);
 
         modeBtn = overlay(d);
         modeBtn.setOnClickListener(new View.OnClickListener() {
@@ -91,17 +128,27 @@ public class ViewerActivity extends AppCompatActivity {
                 toggleMode();
             }
         });
+        LinearLayout.LayoutParams mbLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        mbLp.leftMargin = (int) (8 * d);
+        topActions.addView(modeBtn, mbLp);
+
         FrameLayout.LayoutParams mlp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);
         mlp.topMargin = (int) (56 * d);
         mlp.rightMargin = (int) (12 * d);
-        root.addView(modeBtn, mlp);
+        root.addView(topActions, mlp);
 
         bottom = overlay(d);
         FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         blp.bottomMargin = (int) (16 * d);
         root.addView(bottom, blp);
+
+        annotateBar = buildAnnotateBar(d);
+        annotateBar.setVisibility(View.GONE);
+        root.addView(annotateBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
 
         busy = overlay(d);
         busy.setText("Menyiapkan halaman PDF…");
@@ -221,10 +268,10 @@ public class ViewerActivity extends AppCompatActivity {
         if (s.page >= 0) pos += Math.max(0, Math.min(page, s.pageCount - 1)); // first slide of the doc is page 0
         else if (s.item.pdf) s.hint = page;
 
-        pager.setAdapter(new ViewerAdapter(this, slides, new Runnable() {
+        adapter = new ViewerAdapter(this, slides, new Runnable() {
             @Override
             public void run() {
-                setChrome(!chrome);
+                if (!annotating) setChrome(!chrome);
             }
         }, new ViewerAdapter.PdfPageCallback() {
             @Override
@@ -235,11 +282,14 @@ public class ViewerActivity extends AppCompatActivity {
                     updateBottom();
                 }
             }
-        }));
+        });
+        adapter.setAnnotationState(annotating, penColor, penWidth);
+        pager.setAdapter(adapter);
         pager.setCurrentItem(pos, false);
         updateTop();
         updateBottom();
         updateModeBtn();
+        updateAnnotateUi();
     }
 
     private void toggleMode() {
@@ -292,14 +342,331 @@ public class ViewerActivity extends AppCompatActivity {
     }
 
     private void setChrome(boolean show) {
+        if (annotating) show = true;
         chrome = show;
         top.removeCallbacks(autoHide);
         top.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (annotateBtn != null) annotateBtn.setVisibility(show ? View.VISIBLE : View.GONE);
         updateBottom();
         updateModeBtn();
         getWindow().getDecorView().setSystemUiVisibility(show ? View.SYSTEM_UI_FLAG_VISIBLE
                 : (View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY));
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (annotating) {
+            setAnnotating(false);
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    // ------------------------------------------------------------------ annotations UI
+
+    private LinearLayout buildAnnotateBar(float d) {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.VERTICAL);
+        bar.setBackgroundColor(0xE61C1C1C);
+        bar.setPadding((int) (10 * d), (int) (8 * d), (int) (10 * d), (int) (10 * d));
+        bar.setClickable(true);
+
+        HorizontalScrollView hsv = new HorizontalScrollView(this);
+        hsv.setHorizontalScrollBarEnabled(false);
+        LinearLayout colorRow = new LinearLayout(this);
+        colorRow.setOrientation(LinearLayout.HORIZONTAL);
+        colorRow.setGravity(Gravity.CENTER_VERTICAL);
+        swatchViews.clear();
+
+        int sz = (int) (32 * d);
+        int mr = (int) (8 * d);
+        for (final int col : PALETTE) {
+            View sw = new View(this);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(sz, sz);
+            lp.rightMargin = mr;
+            sw.setLayoutParams(lp);
+            sw.setTag(col);
+            sw.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    setPenColor(col);
+                }
+            });
+            swatchViews.add(sw);
+            colorRow.addView(sw);
+        }
+
+        customColorBtn = new TextView(this);
+        customColorBtn.setText("🎨");
+        customColorBtn.setTextSize(15);
+        customColorBtn.setGravity(Gravity.CENTER);
+        customColorBtn.setTextColor(Color.WHITE);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(sz, sz);
+        customColorBtn.setLayoutParams(clp);
+        customColorBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showColorPickerDialog();
+            }
+        });
+        colorRow.addView(customColorBtn);
+
+        hsv.addView(colorRow);
+        bar.addView(hsv);
+
+        LinearLayout actionRow = new LinearLayout(this);
+        actionRow.setOrientation(LinearLayout.HORIZONTAL);
+        actionRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams arLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        arLp.topMargin = (int) (8 * d);
+        actionRow.setLayoutParams(arLp);
+
+        widthBtns.clear();
+        for (int i = 0; i < WIDTHS.length; i++) {
+            final float w = WIDTHS[i];
+            TextView b = barButton(d, WIDTH_LABELS[i], 0xFF333333);
+            b.setTag(w);
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) b.getLayoutParams();
+            lp.rightMargin = (int) (6 * d);
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    setPenWidth(w);
+                }
+            });
+            widthBtns.add(b);
+            actionRow.addView(b);
+        }
+
+        View spacer = new View(this);
+        actionRow.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+
+        TextView undoBtn = barButton(d, "↩ Undo", 0xFF333333);
+        ((LinearLayout.LayoutParams) undoBtn.getLayoutParams()).rightMargin = (int) (6 * d);
+        undoBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (adapter != null && pager != null) {
+                    if (!adapter.undoAt(pager.getCurrentItem())) {
+                        Toast.makeText(ViewerActivity.this, "Tidak ada coretan untuk dibatalkan", Toast.LENGTH_SHORT).show();
+                    }
+                }
+            }
+        });
+        actionRow.addView(undoBtn);
+
+        TextView clearBtn = barButton(d, "🗑 Hapus", 0xFF5A2A2A);
+        ((LinearLayout.LayoutParams) clearBtn.getLayoutParams()).rightMargin = (int) (6 * d);
+        clearBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (adapter == null || pager == null) return;
+                final int pos = pager.getCurrentItem();
+                if (!adapter.hasAnnotationsAt(pos)) {
+                    Toast.makeText(ViewerActivity.this, "Belum ada coretan di halaman ini", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                new AlertDialog.Builder(ViewerActivity.this)
+                        .setTitle("Hapus anotasi")
+                        .setMessage("Hapus semua coretan di halaman/dokumen ini?")
+                        .setPositiveButton("Hapus", new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                adapter.clearAt(pos);
+                            }
+                        })
+                        .setNegativeButton("Batal", null)
+                        .show();
+            }
+        });
+        actionRow.addView(clearBtn);
+
+        TextView doneBtn = barButton(d, "✓ Selesai", 0xFF00695C);
+        doneBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                setAnnotating(false);
+            }
+        });
+        actionRow.addView(doneBtn);
+
+        bar.addView(actionRow);
+        refreshAnnotateBar();
+        return bar;
+    }
+
+    private TextView barButton(float d, String text, int bgColor) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextColor(Color.WHITE);
+        t.setTextSize(13);
+        t.setPadding((int) (10 * d), (int) (6 * d), (int) (10 * d), (int) (6 * d));
+        GradientDrawable gd = new GradientDrawable();
+        gd.setColor(bgColor);
+        gd.setCornerRadius(6 * d);
+        t.setBackground(gd);
+        t.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        return t;
+    }
+
+    private void setAnnotating(boolean on) {
+        annotating = on;
+        if (pager != null) pager.setUserInputEnabled(!on);
+        if (adapter != null) adapter.setAnnotationState(on, penColor, penWidth);
+        if (on) {
+            top.removeCallbacks(autoHide);
+            setChrome(true);
+        } else {
+            top.removeCallbacks(autoHide);
+            top.postDelayed(autoHide, 2500);
+        }
+        updateAnnotateUi();
+    }
+
+    private void updateAnnotateUi() {
+        if (annotateBar != null) annotateBar.setVisibility(annotating ? View.VISIBLE : View.GONE);
+        if (annotateBtn != null) {
+            if (annotating) {
+                GradientDrawable gd = new GradientDrawable();
+                gd.setColor(0xE000695C);
+                gd.setCornerRadius(8 * density);
+                annotateBtn.setBackground(gd);
+                annotateBtn.setText("✏ Anotasi (Aktif)");
+            } else {
+                annotateBtn.setBackgroundResource(R.drawable.bg_overlay);
+                annotateBtn.setText("✏ Anotasi");
+            }
+        }
+        if (bottom != null && bottom.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams blp = (FrameLayout.LayoutParams) bottom.getLayoutParams();
+            blp.bottomMargin = (int) ((annotating ? 116 : 16) * density);
+            bottom.setLayoutParams(blp);
+        }
+        refreshAnnotateBar();
+    }
+
+    private void setPenColor(int color) {
+        penColor = color;
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt(KEY_COLOR, color).apply();
+        if (adapter != null) adapter.setAnnotationState(annotating, penColor, penWidth);
+        refreshAnnotateBar();
+    }
+
+    private void setPenWidth(float w) {
+        penWidth = w;
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putFloat(KEY_WIDTH, w).apply();
+        if (adapter != null) adapter.setAnnotationState(annotating, penColor, penWidth);
+        refreshAnnotateBar();
+    }
+
+    private void refreshAnnotateBar() {
+        boolean isPreset = false;
+        for (View sw : swatchViews) {
+            int col = (Integer) sw.getTag();
+            boolean sel = col == penColor;
+            if (sel) isPreset = true;
+            GradientDrawable gd = new GradientDrawable();
+            gd.setShape(GradientDrawable.OVAL);
+            gd.setColor(col);
+            if (sel) gd.setStroke((int) (3 * density), 0xFFFFFFFF);
+            else gd.setStroke((int) (1 * density), 0x66FFFFFF);
+            sw.setBackground(gd);
+        }
+        if (customColorBtn != null) {
+            GradientDrawable gd = new GradientDrawable();
+            gd.setShape(GradientDrawable.OVAL);
+            gd.setColor(!isPreset ? penColor : 0xFF444444);
+            if (!isPreset) gd.setStroke((int) (3 * density), 0xFFFFFFFF);
+            else gd.setStroke((int) (1 * density), 0x66FFFFFF);
+            customColorBtn.setBackground(gd);
+        }
+        for (TextView b : widthBtns) {
+            float w = (Float) b.getTag();
+            boolean sel = Math.abs(w - penWidth) < 0.0005f;
+            GradientDrawable gd = new GradientDrawable();
+            gd.setColor(sel ? 0xFF00695C : 0xFF333333);
+            gd.setCornerRadius(6 * density);
+            b.setBackground(gd);
+        }
+    }
+
+    private void showColorPickerDialog() {
+        float d = density;
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding((int) (20 * d), (int) (16 * d), (int) (20 * d), (int) (8 * d));
+
+        final View preview = new View(this);
+        LinearLayout.LayoutParams pvp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (48 * d));
+        pvp.bottomMargin = (int) (12 * d);
+        preview.setLayoutParams(pvp);
+        panel.addView(preview);
+
+        final int[] rgb = {Color.red(penColor), Color.green(penColor), Color.blue(penColor)};
+        final TextView hexTv = new TextView(this);
+        hexTv.setGravity(Gravity.CENTER);
+        hexTv.setTextSize(14);
+        panel.addView(hexTv);
+
+        final Runnable updatePreview = new Runnable() {
+            @Override
+            public void run() {
+                int c = Color.rgb(rgb[0], rgb[1], rgb[2]);
+                GradientDrawable gd = new GradientDrawable();
+                gd.setColor(c);
+                gd.setCornerRadius(8 * density);
+                gd.setStroke((int) (1 * density), 0x44000000);
+                preview.setBackground(gd);
+                hexTv.setText(String.format("#%02X%02X%02X", rgb[0], rgb[1], rgb[2]));
+            }
+        };
+        updatePreview.run();
+
+        String[] labels = {"Merah (R)", "Hijau (G)", "Biru (B)"};
+        for (int i = 0; i < 3; i++) {
+            final int idx = i;
+            TextView lbl = new TextView(this);
+            lbl.setText(labels[i] + ": " + rgb[i]);
+            lbl.setPadding(0, (int) (8 * d), 0, (int) (2 * d));
+            panel.addView(lbl);
+            final TextView lblRef = lbl;
+            final String prefix = labels[i];
+            SeekBar sb = new SeekBar(this);
+            sb.setMax(255);
+            sb.setProgress(rgb[i]);
+            sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                    rgb[idx] = progress;
+                    lblRef.setText(prefix + ": " + progress);
+                    updatePreview.run();
+                }
+
+                @Override
+                public void onStartTrackingTouch(SeekBar seekBar) {
+                }
+
+                @Override
+                public void onStopTrackingTouch(SeekBar seekBar) {
+                }
+            });
+            panel.addView(sb);
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle("Pilih Warna Kustom")
+                .setView(panel)
+                .setPositiveButton("Pakai", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        setPenColor(Color.rgb(rgb[0], rgb[1], rgb[2]));
+                    }
+                })
+                .setNegativeButton("Batal", null)
+                .show();
     }
 
     @Override

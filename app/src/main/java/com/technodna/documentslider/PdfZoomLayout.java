@@ -2,7 +2,10 @@ package com.technodna.documentslider;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.net.Uri;
 import android.util.LruCache;
 import android.view.GestureDetector;
@@ -22,6 +25,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -35,7 +39,7 @@ import java.util.concurrent.Executors;
  * parent ViewPager so the user can move to the next / previous document.</li>
  * </ul>
  */
-public class PdfZoomLayout extends FrameLayout {
+public class PdfZoomLayout extends FrameLayout implements AnnotatableView {
     public interface PageListener {
         void onPage(int page, int count);
     }
@@ -68,6 +72,16 @@ public class PdfZoomLayout extends FrameLayout {
 
     private Runnable tapListener;
     private PageListener pageListener;
+
+    private String docKey;
+    private boolean annotating;
+    private int penColor = 0xFFE53935;
+    private float penWidth = 0.007f;
+    private AnnotatedPageView activePageView;
+    private AnnotationStore.Stroke activeStroke;
+    private boolean drawingStroke;
+    private float lastAnnX, lastAnnY;
+    private int lastDrawnPage = -1;
 
     public PdfZoomLayout(Context c) {
         super(c);
@@ -164,6 +178,7 @@ public class PdfZoomLayout extends FrameLayout {
 
     public void open(final Uri uri) {
         release();
+        docKey = uri != null ? uri.toString() : null;
         final int gen = ++generation;
         zoom = 1f;
         panX = 0f;
@@ -226,6 +241,11 @@ public class PdfZoomLayout extends FrameLayout {
 
     public void release() {
         generation++;
+        docKey = null;
+        activePageView = null;
+        activeStroke = null;
+        drawingStroke = false;
+        lastDrawnPage = -1;
         if (ex != null) {
             ex.shutdownNow();
             ex = null;
@@ -309,10 +329,93 @@ public class PdfZoomLayout extends FrameLayout {
         if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(b);
     }
 
+    // ------------------------------------------------------------------ annotations
+
+    @Override
+    public void setAnnotationMode(boolean enabled, int color, float width) {
+        annotating = enabled;
+        penColor = color;
+        penWidth = width;
+        if (!enabled) cancelActiveStroke();
+    }
+
+    private int targetPage() {
+        if (lastDrawnPage >= 0) {
+            for (int i = 0; i < rv.getChildCount(); i++) {
+                View c = rv.getChildAt(i);
+                if (c instanceof AnnotatedPageView && ((AnnotatedPageView) c).pageIndex == lastDrawnPage) {
+                    return lastDrawnPage;
+                }
+            }
+        }
+        if (doc == null || doc.pageCount == 0) return 0;
+        View v = rv.findChildViewUnder(getWidth() / 2f + panX, getHeight() / 2f);
+        int p = v != null ? rv.getChildAdapterPosition(v) : lm.findFirstVisibleItemPosition();
+        return Math.max(0, p);
+    }
+
+    private void invalidatePages() {
+        for (int i = 0; i < rv.getChildCount(); i++) {
+            rv.getChildAt(i).invalidate();
+        }
+    }
+
+    @Override
+    public boolean undoAnnotation() {
+        if (docKey == null) return false;
+        int p = targetPage();
+        if (!AnnotationStore.get(getContext()).undo(docKey, p)) return false;
+        invalidatePages();
+        return true;
+    }
+
+    @Override
+    public boolean clearAnnotations() {
+        if (docKey == null) return false;
+        int p = targetPage();
+        if (!AnnotationStore.get(getContext()).clear(docKey, p)) return false;
+        cancelActiveStroke();
+        invalidatePages();
+        return true;
+    }
+
+    @Override
+    public boolean hasAnnotations() {
+        return docKey != null && AnnotationStore.get(getContext()).hasStrokes(docKey, targetPage());
+    }
+
+    private void cancelActiveStroke() {
+        if (activePageView != null) {
+            activePageView.liveStroke = null;
+            activePageView.invalidate();
+        }
+        activePageView = null;
+        activeStroke = null;
+        drawingStroke = false;
+    }
+
+    private void commitActiveStroke() {
+        if (activePageView != null && activeStroke != null && !activeStroke.points.isEmpty() && docKey != null && activePageView.pageIndex >= 0) {
+            lastDrawnPage = activePageView.pageIndex;
+            AnnotationStore.get(getContext()).addStroke(docKey, activePageView.pageIndex, activeStroke);
+        }
+        cancelActiveStroke();
+    }
+
     // ------------------------------------------------------------------ touch
 
     @Override
     public boolean onInterceptTouchEvent(MotionEvent e) {
+        if (annotating) {
+            scaleDetector.onTouchEvent(e);
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                downX = lastX = e.getX();
+                downY = lastY = e.getY();
+                didPinch = false;
+                disallow(true);
+            }
+            return true;
+        }
         scaleDetector.onTouchEvent(e);
         tapDetector.onTouchEvent(e);
         switch (e.getActionMasked()) {
@@ -350,6 +453,78 @@ public class PdfZoomLayout extends FrameLayout {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
+        if (annotating) {
+            int action = e.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) disallow(true);
+            scaleDetector.onTouchEvent(e);
+            if (e.getPointerCount() >= 2 || scaleDetector.isInProgress()) {
+                if (drawingStroke) {
+                    if (activeStroke != null && activeStroke.points.size() > 2) commitActiveStroke();
+                    else cancelActiveStroke();
+                }
+                return true;
+            }
+            switch (action) {
+                case MotionEvent.ACTION_DOWN: {
+                    View child = rv.findChildViewUnder(e.getX() + panX, e.getY());
+                    if (child instanceof AnnotatedPageView) {
+                        AnnotatedPageView pv = (AnnotatedPageView) child;
+                        if (pv.pageIndex >= 0 && pv.getWidth() > 0 && pv.getHeight() > 0) {
+                            float lx = (e.getX() + panX) - pv.getLeft();
+                            float ly = e.getY() - pv.getTop();
+                            float nx = AnnotationStore.clamp01(lx / pv.getWidth());
+                            float ny = AnnotationStore.clamp01(ly / pv.getHeight());
+                            activePageView = pv;
+                            activeStroke = new AnnotationStore.Stroke(penColor, penWidth);
+                            activeStroke.points.add(new float[]{nx, ny});
+                            pv.liveStroke = activeStroke;
+                            drawingStroke = true;
+                            lastAnnX = e.getX();
+                            lastAnnY = e.getY();
+                            pv.invalidate();
+                        }
+                    }
+                    break;
+                }
+                case MotionEvent.ACTION_MOVE:
+                    if (drawingStroke && activePageView != null && activeStroke != null
+                            && activePageView.getWidth() > 0 && activePageView.getHeight() > 0) {
+                        float dx = e.getX() - lastAnnX, dy = e.getY() - lastAnnY;
+                        if (dx * dx + dy * dy >= 4f) {
+                            float lx = (e.getX() + panX) - activePageView.getLeft();
+                            float ly = e.getY() - activePageView.getTop();
+                            float nx = AnnotationStore.clamp01(lx / activePageView.getWidth());
+                            float ny = AnnotationStore.clamp01(ly / activePageView.getHeight());
+                            activeStroke.points.add(new float[]{nx, ny});
+                            lastAnnX = e.getX();
+                            lastAnnY = e.getY();
+                            activePageView.invalidate();
+                        }
+                    }
+                    break;
+                case MotionEvent.ACTION_UP:
+                    if (drawingStroke && activePageView != null && activeStroke != null) {
+                        if (activePageView.getWidth() > 0 && activePageView.getHeight() > 0) {
+                            float lx = (e.getX() + panX) - activePageView.getLeft();
+                            float ly = e.getY() - activePageView.getTop();
+                            float nx = AnnotationStore.clamp01(lx / activePageView.getWidth());
+                            float ny = AnnotationStore.clamp01(ly / activePageView.getHeight());
+                            float[] last = activeStroke.points.get(activeStroke.points.size() - 1);
+                            if (Math.abs(last[0] - nx) > 1e-4f || Math.abs(last[1] - ny) > 1e-4f) {
+                                activeStroke.points.add(new float[]{nx, ny});
+                            }
+                        }
+                        commitActiveStroke();
+                    }
+                    break;
+                case MotionEvent.ACTION_CANCEL:
+                    cancelActiveStroke();
+                    break;
+                default:
+                    break;
+            }
+            return true;
+        }
         scaleDetector.onTouchEvent(e);
         tapDetector.onTouchEvent(e);
         if (vt == null) vt = VelocityTracker.obtain();
@@ -409,11 +584,43 @@ public class PdfZoomLayout extends FrameLayout {
         return w > 0 ? w : getResources().getDisplayMetrics().widthPixels;
     }
 
+    private static final class AnnotatedPageView extends ImageView {
+        final Paint annPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Path annPath = new Path();
+        final float[] ptBuf = new float[2];
+        String docKey;
+        int pageIndex = -1;
+        AnnotationStore.Stroke liveStroke;
+
+        AnnotatedPageView(Context c) {
+            super(c);
+            setScaleType(ScaleType.FIT_XY);
+            setBackgroundColor(Color.WHITE);
+            annPaint.setStrokeCap(Paint.Cap.ROUND);
+            annPaint.setStrokeJoin(Paint.Join.ROUND);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            if (docKey == null || pageIndex < 0) return;
+            int w = getWidth(), h = getHeight();
+            if (w <= 0 || h <= 0) return;
+            List<AnnotationStore.Stroke> list = AnnotationStore.get(getContext()).getStrokes(docKey, pageIndex);
+            for (int i = 0; i < list.size(); i++) {
+                AnnotationStore.drawStroke(canvas, list.get(i), w, h, null, 1f, annPaint, annPath, ptBuf);
+            }
+            if (liveStroke != null) {
+                AnnotationStore.drawStroke(canvas, liveStroke, w, h, null, 1f, annPaint, annPath, ptBuf);
+            }
+        }
+    }
+
     private static final class PageVH extends RecyclerView.ViewHolder {
-        final ImageView iv;
+        final AnnotatedPageView iv;
         volatile int page = -1;
 
-        PageVH(ImageView v) {
+        PageVH(AnnotatedPageView v) {
             super(v);
             iv = v;
         }
@@ -423,15 +630,15 @@ public class PdfZoomLayout extends FrameLayout {
         @NonNull
         @Override
         public PageVH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            ImageView iv = new ImageView(parent.getContext());
-            iv.setScaleType(ImageView.ScaleType.FIT_XY);
-            iv.setBackgroundColor(Color.WHITE);
-            return new PageVH(iv);
+            return new PageVH(new AnnotatedPageView(parent.getContext()));
         }
 
         @Override
         public void onBindViewHolder(@NonNull final PageVH h, final int pos) {
             h.page = pos;
+            h.iv.docKey = docKey;
+            h.iv.pageIndex = pos;
+            h.iv.liveStroke = (activePageView == h.iv) ? activeStroke : null;
             final int w = pageWidth();
             float ratio = pos < ratios.length ? ratios[pos] : 1.414f;
             RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(w, Math.max(1, Math.round(w * ratio)));
@@ -481,6 +688,9 @@ public class PdfZoomLayout extends FrameLayout {
         @Override
         public void onViewRecycled(@NonNull PageVH h) {
             h.page = -1;
+            h.iv.docKey = null;
+            h.iv.pageIndex = -1;
+            h.iv.liveStroke = null;
             h.iv.setImageDrawable(null);
         }
 

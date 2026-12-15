@@ -16,6 +16,7 @@ namespace DocumentSlider
     public sealed class PdfPageView : DocViewBase
     {
         readonly Image img = new Image { Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
+        readonly AnnotationOverlay overlay = new AnnotationOverlay();
         readonly TextBlock msg = new TextBlock
         {
             Foreground = Brushes.Gainsboro,
@@ -42,7 +43,7 @@ namespace DocumentSlider
         /// <summary>Raised when page count / page number became known.</summary>
         public event Action Resolved;
 
-        public override bool CanSwipe => z <= 1.01;
+        public override bool CanSwipe => !Annotating && z <= 1.01;
 
         public PdfPageView(int page)
         {
@@ -52,15 +53,27 @@ namespace DocumentSlider
             Focusable = true;
             RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
             img.RenderTransform = tf;
+            overlay.RenderTransform = tf;
+            overlay.GetContentRect = ComputePageRect;
             Children.Add(img);
+            Children.Add(overlay);
             Children.Add(msg);
-            SizeChanged += (s, e) => { Apply(); Schedule(); };
+            SizeChanged += (s, e) => { Apply(); Schedule(); overlay.Refresh(); };
             MouseWheel += OnWheel;
             MouseLeftButtonDown += OnDown;
             MouseMove += OnMove;
             MouseLeftButtonUp += (s, e) => EndDrag();
             LostMouseCapture += (s, e) => dragging = false;
             renderTimer.Tick += (s, e) => { renderTimer.Stop(); RenderNow(); };
+        }
+
+        Rect ComputePageRect()
+        {
+            double vw = ActualWidth, vh = ActualHeight;
+            if (vw < 1 || vh < 1 || ratio <= 0) return Rect.Empty;
+            double fit = Math.Min(vw, vh / ratio);
+            double w = fit, h = fit * ratio;
+            return new Rect((vw - w) * 0.5, (vh - h) * 0.5, w, h);
         }
 
         public override async void Open(MediaItem item)
@@ -85,6 +98,7 @@ namespace DocumentSlider
                 }
                 catch { }
                 if (released) return;
+                overlay.Bind(AnnotationStore.KeyOf(item.Path), Page);
                 Resolved?.Invoke();
                 RenderNow();
             }
@@ -102,8 +116,22 @@ namespace DocumentSlider
             released = true;
             renderTimer.Stop();
             img.Source = null;
+            overlay.Bind(null, 0);
             doc = null;
         }
+
+        public override void SetAnnotationMode(bool enabled, Color color, double width)
+        {
+            base.SetAnnotationMode(enabled, color, width);
+            overlay.PenColor = color;
+            overlay.PenWidth = width;
+            overlay.IsAnnotating = enabled;
+            if (enabled) EndDrag();
+        }
+
+        public override bool UndoAnnotation() => overlay.Undo();
+        public override bool ClearAnnotations() => overlay.Clear();
+        public override bool HasAnnotations() => overlay.HasStrokes();
 
         // ---- rendering
 
@@ -139,6 +167,7 @@ namespace DocumentSlider
                 img.Source = bmp;
                 renderedPx = px;
                 msg.Visibility = Visibility.Collapsed;
+                overlay.Refresh();
             }
             catch (Exception ex)
             {
@@ -197,6 +226,7 @@ namespace DocumentSlider
         void OnDown(object sender, MouseButtonEventArgs e)
         {
             Focus();
+            if (Annotating) return;
             if (e.ClickCount == 2)
             {
                 if (z > 1.01) ZoomReset();

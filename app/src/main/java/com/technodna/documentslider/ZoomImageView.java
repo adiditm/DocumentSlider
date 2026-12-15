@@ -1,7 +1,10 @@
 package com.technodna.documentslider;
 
 import android.content.Context;
+import android.graphics.Canvas;
 import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.view.GestureDetector;
@@ -9,21 +12,40 @@ import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.widget.ImageView;
 
-/** ImageView with pinch-zoom, pan and double-tap. Lets the parent pager take over swipes when not zoomed / at an edge. */
-public class ZoomImageView extends ImageView {
+import java.util.ArrayList;
+import java.util.List;
+
+/** ImageView with pinch-zoom, pan, double-tap, and freehand pencil annotation. */
+public class ZoomImageView extends ImageView implements AnnotatableView {
     private static final float MAX_ZOOM = 6f; // relative to the fit-to-screen scale
 
     private final Matrix matrix = new Matrix();
+    private final Matrix invMatrix = new Matrix();
     private final float[] v = new float[9];
+    private final float[] ptBuf = new float[2];
     private final RectF rect = new RectF();
     private float baseScale = 1f;
     private final ScaleGestureDetector scaleDetector;
     private final GestureDetector gestureDetector;
     private Runnable tapListener;
 
+    private final Paint annPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path annPath = new Path();
+    private String docKey;
+    private int pageIndex;
+    private boolean annotating;
+    private int penColor = 0xFFE53935;
+    private float penWidth = 0.007f;
+    private List<AnnotationStore.Stroke> strokes = new ArrayList<>();
+    private AnnotationStore.Stroke activeStroke;
+    private boolean drawingStroke;
+    private float lastViewX, lastViewY;
+
     public ZoomImageView(Context c) {
         super(c);
         setScaleType(ScaleType.MATRIX);
+        annPaint.setStrokeCap(Paint.Cap.ROUND);
+        annPaint.setStrokeJoin(Paint.Join.ROUND);
         scaleDetector = new ScaleGestureDetector(c, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
             @Override
             public boolean onScaleBegin(ScaleGestureDetector d) {
@@ -85,6 +107,60 @@ public class ZoomImageView extends ImageView {
 
     public void setTapListener(Runnable r) {
         tapListener = r;
+    }
+
+    public void bindAnnotation(String docKey, int pageIndex) {
+        this.docKey = docKey;
+        this.pageIndex = pageIndex;
+        this.activeStroke = null;
+        this.drawingStroke = false;
+        this.strokes = docKey != null ? AnnotationStore.get(getContext()).getStrokes(docKey, pageIndex) : new ArrayList<AnnotationStore.Stroke>();
+        invalidate();
+    }
+
+    public void clearBinding() {
+        this.docKey = null;
+        this.pageIndex = 0;
+        this.activeStroke = null;
+        this.drawingStroke = false;
+        this.strokes.clear();
+        invalidate();
+    }
+
+    @Override
+    public void setAnnotationMode(boolean enabled, int color, float width) {
+        this.annotating = enabled;
+        this.penColor = color;
+        this.penWidth = width;
+        if (!enabled) {
+            activeStroke = null;
+            drawingStroke = false;
+        }
+        invalidate();
+    }
+
+    @Override
+    public boolean undoAnnotation() {
+        if (docKey == null) return false;
+        if (!AnnotationStore.get(getContext()).undo(docKey, pageIndex)) return false;
+        strokes = AnnotationStore.get(getContext()).getStrokes(docKey, pageIndex);
+        invalidate();
+        return true;
+    }
+
+    @Override
+    public boolean clearAnnotations() {
+        if (docKey == null) return false;
+        if (!AnnotationStore.get(getContext()).clear(docKey, pageIndex)) return false;
+        strokes.clear();
+        activeStroke = null;
+        invalidate();
+        return true;
+    }
+
+    @Override
+    public boolean hasAnnotations() {
+        return docKey != null && AnnotationStore.get(getContext()).hasStrokes(docKey, pageIndex);
     }
 
     private void disallow(boolean b) {
@@ -151,8 +227,112 @@ public class ZoomImageView extends ImageView {
     }
 
     @Override
+    protected void onDraw(Canvas canvas) {
+        super.onDraw(canvas);
+        Drawable d = getDrawable();
+        if (d == null || (strokes.isEmpty() && activeStroke == null)) return;
+        float dw = d.getIntrinsicWidth(), dh = d.getIntrinsicHeight();
+        if (dw <= 0 || dh <= 0) return;
+        float sc = scale();
+        canvas.save();
+        canvas.clipRect(displayRect());
+        for (int i = 0; i < strokes.size(); i++) {
+            AnnotationStore.drawStroke(canvas, strokes.get(i), dw, dh, matrix, sc, annPaint, annPath, ptBuf);
+        }
+        if (activeStroke != null) {
+            AnnotationStore.drawStroke(canvas, activeStroke, dw, dh, matrix, sc, annPaint, annPath, ptBuf);
+        }
+        canvas.restore();
+    }
+
+    private boolean mapToNormalized(float vx, float vy, float[] out, boolean checkBounds) {
+        Drawable d = getDrawable();
+        if (d == null) return false;
+        float dw = d.getIntrinsicWidth(), dh = d.getIntrinsicHeight();
+        if (dw <= 0 || dh <= 0 || !matrix.invert(invMatrix)) return false;
+        ptBuf[0] = vx;
+        ptBuf[1] = vy;
+        invMatrix.mapPoints(ptBuf);
+        float nx = ptBuf[0] / dw;
+        float ny = ptBuf[1] / dh;
+        if (checkBounds && (nx < -0.02f || nx > 1.02f || ny < -0.02f || ny > 1.02f)) return false;
+        out[0] = AnnotationStore.clamp01(nx);
+        out[1] = AnnotationStore.clamp01(ny);
+        return true;
+    }
+
+    private void commitActiveStroke() {
+        if (activeStroke != null && !activeStroke.points.isEmpty() && docKey != null) {
+            strokes.add(activeStroke);
+            AnnotationStore.get(getContext()).addStroke(docKey, pageIndex, activeStroke);
+        }
+        activeStroke = null;
+        drawingStroke = false;
+        invalidate();
+    }
+
+    @Override
     public boolean onTouchEvent(MotionEvent e) {
         if (getDrawable() == null) return true;
+        if (annotating) {
+            int action = e.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) disallow(true);
+            scaleDetector.onTouchEvent(e);
+            if (e.getPointerCount() >= 2 || scaleDetector.isInProgress()) {
+                if (drawingStroke) {
+                    if (activeStroke != null && activeStroke.points.size() > 2) commitActiveStroke();
+                    else {
+                        activeStroke = null;
+                        drawingStroke = false;
+                        invalidate();
+                    }
+                }
+                return true;
+            }
+            float[] norm = new float[2];
+            switch (action) {
+                case MotionEvent.ACTION_DOWN:
+                    if (mapToNormalized(e.getX(), e.getY(), norm, true)) {
+                        activeStroke = new AnnotationStore.Stroke(penColor, penWidth);
+                        activeStroke.points.add(norm);
+                        drawingStroke = true;
+                        lastViewX = e.getX();
+                        lastViewY = e.getY();
+                        invalidate();
+                    }
+                    break;
+                case MotionEvent.ACTION_MOVE:
+                    if (drawingStroke && activeStroke != null) {
+                        float dx = e.getX() - lastViewX, dy = e.getY() - lastViewY;
+                        if (dx * dx + dy * dy >= 4f && mapToNormalized(e.getX(), e.getY(), norm, false)) {
+                            activeStroke.points.add(norm);
+                            lastViewX = e.getX();
+                            lastViewY = e.getY();
+                            invalidate();
+                        }
+                    }
+                    break;
+                case MotionEvent.ACTION_UP:
+                    if (drawingStroke && activeStroke != null) {
+                        if (mapToNormalized(e.getX(), e.getY(), norm, false)) {
+                            float[] last = activeStroke.points.get(activeStroke.points.size() - 1);
+                            if (Math.abs(last[0] - norm[0]) > 1e-4f || Math.abs(last[1] - norm[1]) > 1e-4f) {
+                                activeStroke.points.add(norm);
+                            }
+                        }
+                        commitActiveStroke();
+                    }
+                    break;
+                case MotionEvent.ACTION_CANCEL:
+                    activeStroke = null;
+                    drawingStroke = false;
+                    invalidate();
+                    break;
+                default:
+                    break;
+            }
+            return true;
+        }
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN && isZoomed()) disallow(true);
         scaleDetector.onTouchEvent(e);
         gestureDetector.onTouchEvent(e);

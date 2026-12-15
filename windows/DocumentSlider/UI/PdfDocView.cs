@@ -20,6 +20,7 @@ namespace DocumentSlider
         {
             public Border Frame;
             public Image Img;
+            public AnnotationOverlay Overlay;
             public double Ratio = 1.414;
             public int RenderedPx;
             public bool Rendering;
@@ -49,10 +50,14 @@ namespace DocumentSlider
         readonly DispatcherTimer badgeTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1400) };
         readonly List<Slot> slots = new List<Slot>();
         PdfDocument doc;
+        string docKey;
+        Color penColor = Color.FromRgb(0xE5, 0x39, 0x35);
+        double penWidth = 0.007;
+        int lastDrawnPage = -1;
         double zoom = 1;
         bool released;
 
-        public override bool CanSwipe => zoom <= 1.01;
+        public override bool CanSwipe => !Annotating && zoom <= 1.01;
 
         public PdfDocView()
         {
@@ -80,7 +85,7 @@ namespace DocumentSlider
             sv.PreviewMouseLeftButtonDown += (s, e) =>
             {
                 sv.Focus();
-                if (e.ClickCount == 2) { if (zoom > 1.01) ZoomReset(); else ZoomBy(2); }
+                if (!Annotating && e.ClickCount == 2) { if (zoom > 1.01) ZoomReset(); else ZoomBy(2); }
             };
             renderTimer.Tick += (s, e) => { renderTimer.Stop(); RenderVisible(); };
             badgeTimer.Tick += (s, e) => { badgeTimer.Stop(); badge.Visibility = Visibility.Collapsed; };
@@ -90,6 +95,8 @@ namespace DocumentSlider
         public override async void Open(MediaItem item)
         {
             msg.Text = "Memuat PDF…";
+            docKey = AnnotationStore.KeyOf(item.Path);
+            lastDrawnPage = -1;
             try
             {
                 doc = await PdfDoc.OpenCachedAsync(item.Path);
@@ -103,8 +110,19 @@ namespace DocumentSlider
                 {
                     var img = new Image { Stretch = Stretch.Fill };
                     RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
-                    var frame = new Border { Background = Brushes.White, Child = img, Margin = new Thickness(0, 0, 0, 10), HorizontalAlignment = HorizontalAlignment.Center };
-                    slots.Add(new Slot { Frame = frame, Img = img, Ratio = ratios[i] });
+                    var ov = new AnnotationOverlay
+                    {
+                        PenColor = penColor,
+                        PenWidth = penWidth,
+                        IsAnnotating = Annotating
+                    };
+                    ov.Bind(docKey, i);
+                    ov.StrokeAdded += p => lastDrawnPage = p;
+                    var pageGrid = new Grid();
+                    pageGrid.Children.Add(img);
+                    pageGrid.Children.Add(ov);
+                    var frame = new Border { Background = Brushes.White, Child = pageGrid, Margin = new Thickness(0, 0, 0, 10), HorizontalAlignment = HorizontalAlignment.Center };
+                    slots.Add(new Slot { Frame = frame, Img = img, Overlay = ov, Ratio = ratios[i] });
                     stack.Children.Add(frame);
                 }
                 msg.Visibility = Visibility.Collapsed;
@@ -141,10 +159,57 @@ namespace DocumentSlider
             released = true;
             renderTimer.Stop();
             badgeTimer.Stop();
-            foreach (var s in slots) s.Img.Source = null;
+            foreach (var s in slots)
+            {
+                s.Img.Source = null;
+                s.Overlay?.Bind(null, 0);
+            }
             slots.Clear();
             stack.Children.Clear();
             doc = null;
+            docKey = null;
+            lastDrawnPage = -1;
+        }
+
+        public override void SetAnnotationMode(bool enabled, Color color, double width)
+        {
+            base.SetAnnotationMode(enabled, color, width);
+            penColor = color;
+            penWidth = width;
+            foreach (var s in slots)
+            {
+                if (s.Overlay == null) continue;
+                s.Overlay.PenColor = color;
+                s.Overlay.PenWidth = width;
+                s.Overlay.IsAnnotating = enabled;
+            }
+        }
+
+        int TargetPage()
+        {
+            if (slots.Count == 0) return -1;
+            int cur = CurrentPage;
+            if (lastDrawnPage >= 0 && lastDrawnPage < slots.Count && Math.Abs(lastDrawnPage - cur) <= 1)
+                return lastDrawnPage;
+            return cur;
+        }
+
+        public override bool UndoAnnotation()
+        {
+            int p = TargetPage();
+            return p >= 0 && slots[p].Overlay != null && slots[p].Overlay.Undo();
+        }
+
+        public override bool ClearAnnotations()
+        {
+            int p = TargetPage();
+            return p >= 0 && slots[p].Overlay != null && slots[p].Overlay.Clear();
+        }
+
+        public override bool HasAnnotations()
+        {
+            int p = TargetPage();
+            return p >= 0 && slots[p].Overlay != null && slots[p].Overlay.HasStrokes();
         }
 
         // ---- layout

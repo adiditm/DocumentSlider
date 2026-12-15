@@ -11,8 +11,8 @@ android {
         minSdk 21
         // targetSdk 28 keeps classic file-path storage access working on all Android versions
         targetSdk 28
-        versionCode 1
-        versionName "1.0"
+        versionCode 2
+        versionName "1.1.0"
     }
 
     buildTypes {
