@@ -1,0 +1,137 @@
+package com.technodna.documentslider;
+
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.TextView;
+
+import androidx.appcompat.app.AlertDialog;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class AlbumListActivity extends BaseActivity {
+    private final List<AlbumStore.Album> albums = new ArrayList<>();
+    private ArrayAdapter<String> adapter;
+    private final List<String> labels = new ArrayList<>();
+    private TextView empty;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+
+        Button add = new Button(this);
+        add.setText("+ Album baru");
+        add.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                AlbumUi.askName(AlbumListActivity.this, "Nama album baru", "", new AlbumUi.NameCallback() {
+                    @Override
+                    public void onName(String name) {
+                        AlbumStore.Album a = AlbumStore.get(AlbumListActivity.this).create(name);
+                        open(a);
+                    }
+                });
+            }
+        });
+        root.addView(add, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        empty = new TextView(this);
+        empty.setText("Belum ada album.\nBuat album baru, lalu tambahkan gambar & PDF dari folder mana pun.");
+        empty.setGravity(android.view.Gravity.CENTER);
+        empty.setTextColor(Color.GRAY);
+        empty.setPadding(dp(24), dp(40), dp(24), dp(24));
+        root.addView(empty);
+
+        ListView list = new ListView(this);
+        adapter = new ArrayAdapter<String>(this, android.R.layout.simple_list_item_2, android.R.id.text1, labels) {
+            @Override
+            public View getView(int pos, View cv, ViewGroup parent) {
+                View v = super.getView(pos, cv, parent);
+                AlbumStore.Album a = albums.get(pos);
+                ((TextView) v.findViewById(android.R.id.text1)).setText(a.name);
+                ((TextView) v.findViewById(android.R.id.text2)).setText(a.items.size() + " item");
+                v.setPadding(dp(16), dp(8), dp(16), dp(8));
+                return v;
+            }
+        };
+        list.setAdapter(adapter);
+        list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            @Override
+            public void onItemClick(AdapterView<?> p, View v, int pos, long id) {
+                open(albums.get(pos));
+            }
+        });
+        list.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
+            @Override
+            public boolean onItemLongClick(AdapterView<?> p, View v, int pos, long id) {
+                options(albums.get(pos));
+                return true;
+            }
+        });
+        root.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        setContentView(root);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        albums.clear();
+        albums.addAll(AlbumStore.get(this).all());
+        labels.clear();
+        for (AlbumStore.Album a : albums) labels.add(a.name);
+        adapter.notifyDataSetChanged();
+        empty.setVisibility(albums.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    private void open(AlbumStore.Album a) {
+        Intent i = new Intent(this, MediaGridActivity.class);
+        i.putExtra(MediaGridActivity.EXTRA_MODE, MediaGridActivity.MODE_ALBUM);
+        i.putExtra(MediaGridActivity.EXTRA_ALBUM_ID, a.id);
+        startActivity(i);
+    }
+
+    private void options(final AlbumStore.Album a) {
+        new AlertDialog.Builder(this)
+                .setTitle(a.name)
+                .setItems(new String[]{"Ganti nama", "Hapus album"}, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        if (which == 0) {
+                            AlbumUi.askName(AlbumListActivity.this, "Ganti nama album", a.name,
+                                    new AlbumUi.NameCallback() {
+                                        @Override
+                                        public void onName(String name) {
+                                            AlbumStore.get(AlbumListActivity.this).rename(a.id, name);
+                                            onResume();
+                                        }
+                                    });
+                        } else {
+                            new AlertDialog.Builder(AlbumListActivity.this)
+                                    .setMessage("Hapus album \"" + a.name + "\"? (File asli tidak dihapus)")
+                                    .setPositiveButton("Hapus", new DialogInterface.OnClickListener() {
+                                        @Override
+                                        public void onClick(DialogInterface d2, int w) {
+                                            AlbumStore.get(AlbumListActivity.this).delete(a.id);
+                                            onResume();
+                                        }
+                                    })
+                                    .setNegativeButton("Batal", null)
+                                    .show();
+                        }
+                    }
+                })
+                .show();
+    }
+}

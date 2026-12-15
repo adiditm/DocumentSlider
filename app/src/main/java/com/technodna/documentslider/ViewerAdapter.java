@@ -1,0 +1,132 @@
+package com.technodna.documentslider;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.util.DisplayMetrics;
+import android.view.ViewGroup;
+import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.RecyclerView;
+
+import java.util.List;
+
+/** One page of the ViewPager2 = one image or one PDF. */
+public class ViewerAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+    public interface PdfPageCallback {
+        void onPdfPage(int itemPosition, int page, int count);
+    }
+
+    private static final int T_IMAGE = 0, T_PDF = 1;
+
+    private final Context ctx;
+    private final List<MediaItem> items;
+    private final Runnable tap;
+    private final PdfPageCallback pdfCb;
+    private final int maxSide;
+
+    public ViewerAdapter(Context ctx, List<MediaItem> items, Runnable tap, PdfPageCallback cb) {
+        this.ctx = ctx;
+        this.items = items;
+        this.tap = tap;
+        this.pdfCb = cb;
+        DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
+        this.maxSide = Math.min(3072, Math.max(dm.widthPixels, dm.heightPixels) * 2);
+    }
+
+    @Override
+    public int getItemViewType(int position) {
+        return items.get(position).pdf ? T_PDF : T_IMAGE;
+    }
+
+    @Override
+    public int getItemCount() {
+        return items.size();
+    }
+
+    private static final class ImgVH extends RecyclerView.ViewHolder {
+        final ZoomImageView view;
+        int token;
+
+        ImgVH(ZoomImageView v) {
+            super(v);
+            view = v;
+        }
+    }
+
+    private static final class PdfVH extends RecyclerView.ViewHolder {
+        final PdfZoomLayout view;
+
+        PdfVH(PdfZoomLayout v) {
+            super(v);
+            view = v;
+        }
+    }
+
+    @NonNull
+    @Override
+    public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
+        ViewGroup.LayoutParams lp = new RecyclerView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        if (type == T_PDF) {
+            final PdfVH[] holder = new PdfVH[1];
+            PdfZoomLayout p = new PdfZoomLayout(ctx);
+            p.setLayoutParams(lp);
+            p.setTapListener(tap);
+            p.setPageListener(new PdfZoomLayout.PageListener() {
+                @Override
+                public void onPage(int page, int count) {
+                    int pos = holder[0].getAdapterPosition();
+                    if (pos != RecyclerView.NO_POSITION && pdfCb != null) pdfCb.onPdfPage(pos, page, count);
+                }
+            });
+            holder[0] = new PdfVH(p);
+            return holder[0];
+        }
+        ZoomImageView z = new ZoomImageView(ctx);
+        z.setLayoutParams(lp);
+        z.setTapListener(tap);
+        return new ImgVH(z);
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull RecyclerView.ViewHolder h, int position) {
+        final MediaItem it = items.get(position);
+        if (h instanceof PdfVH) {
+            ((PdfVH) h).view.open(it.uriObj());
+            return;
+        }
+        final ImgVH vh = (ImgVH) h;
+        vh.view.setImageDrawable(null);
+        final int my = ++vh.token;
+        Bg.IO.execute(new Runnable() {
+            @Override
+            public void run() {
+                if (vh.token != my) return;
+                final Bitmap b = ThumbLoader.decode(ctx, it.uriObj(), maxSide, false);
+                Bg.UI.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (vh.token != my) return;
+                        if (b != null) {
+                            vh.view.setImageBitmap(b);
+                        } else {
+                            Toast.makeText(ctx, "Tidak bisa membuka " + it.name, Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    @Override
+    public void onViewRecycled(@NonNull RecyclerView.ViewHolder h) {
+        if (h instanceof PdfVH) {
+            ((PdfVH) h).view.release();
+        } else if (h instanceof ImgVH) {
+            ImgVH vh = (ImgVH) h;
+            vh.token++;
+            vh.view.setImageDrawable(null);
+        }
+    }
+}
