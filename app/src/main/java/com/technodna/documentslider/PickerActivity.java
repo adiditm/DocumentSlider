@@ -41,6 +41,7 @@ public class PickerActivity extends BaseActivity implements MediaAdapter.Listene
     private final List<String> folderKeys = new ArrayList<>(); // "" = all
     private MediaAdapter adapter;
     private Spinner spinner;
+    private FilterBar filterBar;
     private Button addBtn;
     private ProgressBar progress;
     private TextView empty;
@@ -63,6 +64,15 @@ public class PickerActivity extends BaseActivity implements MediaAdapter.Listene
         spinner = new Spinner(this);
         spinner.setPadding(dp(8), dp(4), dp(8), dp(4));
         root.addView(spinner, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        filterBar = new FilterBar(this, new FilterBar.OnChange() {
+            @Override
+            public void onFilterChanged(int mask) {
+                applyFilter(spinner.getSelectedItemPosition());
+            }
+        });
+        root.addView(filterBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
         FrameLayout mid = new FrameLayout(this);
@@ -162,9 +172,12 @@ public class PickerActivity extends BaseActivity implements MediaAdapter.Listene
         if (pos < 0 || pos >= folderKeys.size()) return;
         String key = folderKeys.get(pos);
         shown.clear();
-        for (MediaItem m : all) if (key.isEmpty() || m.folder.equals(key)) shown.add(m);
+        int mask = filterBar.mask();
+        for (MediaItem m : all) {
+            if ((key.isEmpty() || m.folder.equals(key)) && (m.kind & mask) != 0) shown.add(m);
+        }
         adapter.notifyDataSetChanged();
-        empty.setText("Tidak ada gambar atau PDF ditemukan.\nCoba menu \"Pindai ulang penyimpanan\".");
+        empty.setText("Tidak ada file ditemukan.\nCoba ubah filter di atas atau menu \"Pindai ulang penyimpanan\".");
         empty.setVisibility(shown.isEmpty() && progress.getVisibility() != View.VISIBLE ? View.VISIBLE : View.GONE);
     }
 
@@ -203,7 +216,7 @@ public class PickerActivity extends BaseActivity implements MediaAdapter.Listene
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
-        menu.add(0, 1, 0, "Pilih semua di folder ini").setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
+        menu.add(0, 1, 0, "Pilih semua yang tampil").setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
         menu.add(0, 2, 1, "Kosongkan pilihan").setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
         menu.add(0, 3, 2, "Pindai ulang penyimpanan").setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
         return true;

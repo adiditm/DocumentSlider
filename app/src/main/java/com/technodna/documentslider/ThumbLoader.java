@@ -53,7 +53,8 @@ public final class ThumbLoader {
             @Override
             public void run() {
                 if (!key.equals(iv.getTag(R.id.tag_key))) return; // view was recycled for another item
-                Bitmap b = item.pdf ? pdfThumb(app, item.uriObj(), size) : decode(app, item.uriObj(), size, true);
+                Bitmap b = item.pdf ? pdfThumb(app, item.uriObj(), size)
+                        : item.doc ? docThumb(item, size) : decode(app, item.uriObj(), size, true);
                 if (b == null) return;
                 cache.put(key, b);
                 final Bitmap res = b;
@@ -67,35 +68,41 @@ public final class ThumbLoader {
         });
     }
 
+    /** Generated "Word document" tile (blue page with a text-lines motif and the extension). */
+    static Bitmap docThumb(MediaItem item, int size) {
+        Bitmap b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas c = new android.graphics.Canvas(b);
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        c.drawColor(0xFFE3EAF4);
+        float pw = size * 0.56f, ph = size * 0.74f, l = (size - pw) / 2f, t = size * 0.10f;
+        p.setColor(Color.WHITE);
+        c.drawRect(l, t, l + pw, t + ph, p);
+        p.setColor(0xFF2B579A);
+        c.drawRect(l, t, l + pw, t + ph * 0.22f, p);
+        p.setColor(0xFFB8C4D9);
+        for (int i = 0; i < 6; i++) {
+            float y = t + ph * (0.32f + i * 0.11f);
+            c.drawRect(l + pw * 0.12f, y, l + pw * (i == 5 ? 0.55f : 0.88f), y + ph * 0.04f, p);
+        }
+        p.setColor(Color.WHITE);
+        p.setTextAlign(android.graphics.Paint.Align.CENTER);
+        p.setFakeBoldText(true);
+        p.setTextSize(size * 0.11f);
+        String ext = item.name.toLowerCase(java.util.Locale.ROOT).endsWith(".docx") ? "DOCX" : "DOC";
+        c.drawText(ext, size / 2f, t + ph * 0.16f, p);
+        return b;
+    }
+
     static Bitmap pdfThumb(Context c, Uri uri, int width) {
-        ParcelFileDescriptor fd = null;
-        PdfRenderer r = null;
+        PdfDoc doc = null;
         try {
-            fd = c.getContentResolver().openFileDescriptor(uri, "r");
-            if (fd == null) return null;
-            r = new PdfRenderer(fd);
-            if (r.getPageCount() == 0) return null;
-            PdfRenderer.Page p = r.openPage(0);
-            try {
-                int h = Math.max(1, (int) ((long) width * p.getHeight() / p.getWidth()));
-                Bitmap b = Bitmap.createBitmap(width, h, Bitmap.Config.ARGB_8888);
-                b.eraseColor(Color.WHITE);
-                p.render(b, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
-                return b;
-            } finally {
-                p.close();
-            }
+            doc = PdfDoc.open(c, uri); // all PdfRenderer work is serialised inside PdfDoc (global lock)
+            if (doc.pageCount == 0) return null;
+            return doc.render(0, width);
         } catch (Throwable t) {
             return null;
         } finally {
-            try {
-                if (r != null) r.close();
-            } catch (Throwable ignored) {
-            }
-            try {
-                if (fd != null) fd.close();
-            } catch (Throwable ignored) {
-            }
+            if (doc != null) doc.close();
         }
     }
 
@@ -118,6 +125,8 @@ public final class ThumbLoader {
             if (w <= 0 || h <= 0) return null;
             int sample = 1;
             while (w / (sample * 2) >= maxSide && h / (sample * 2) >= maxSide) sample *= 2;
+            // never exceed the GPU texture limit of older devices (2048), or the image draws as nothing
+            while (Math.max(w, h) / sample > PdfDoc.MAX_EDGE) sample *= 2;
 
             Bitmap bmp = null;
             for (int attempt = 0; attempt < 3 && bmp == null; attempt++) {

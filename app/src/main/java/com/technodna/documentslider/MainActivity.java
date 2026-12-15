@@ -63,7 +63,7 @@ public class MainActivity extends BaseActivity {
                         });
                     }
                 }));
-        root.addView(card("Buka File", "Pilih satu atau beberapa gambar / PDF secara individu.",
+        root.addView(card("Buka File", "Pilih satu atau beberapa gambar / PDF / dokumen Word secara individu.",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -117,7 +117,8 @@ public class MainActivity extends BaseActivity {
     private void pickFiles() {
         Intent i = new Intent(Intent.ACTION_GET_CONTENT);
         i.setType("*/*");
-        i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "application/pdf"});
+        i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "application/pdf", "application/msword",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
         i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         try {

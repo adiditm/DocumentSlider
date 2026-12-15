@@ -41,7 +41,7 @@ public class PdfZoomLayout extends FrameLayout {
     }
 
     private static final float MAX_ZOOM = 4f;
-    private static final int MAX_RENDER_WIDTH = 2200;
+    private static final int MAX_RENDER_WIDTH = PdfDoc.MAX_EDGE; // GPU texture limit on old devices
 
     private final RecyclerView rv;
     private final LinearLayoutManager lm;

@@ -11,6 +11,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -48,6 +49,8 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
     private boolean reorderMode;
 
     private final List<MediaItem> items = new ArrayList<>();
+    private List<MediaItem> allItems = new ArrayList<>();
+    private FilterBar filterBar;
     private MediaAdapter adapter;
     private RecyclerView rv;
     private TextView empty;
@@ -91,7 +94,24 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
         FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(dp(48), dp(48));
         plp.gravity = android.view.Gravity.CENTER;
         root.addView(progress, plp);
-        setContentView(root);
+
+        if (albumMode) {
+            setContentView(root);
+        } else {
+            // folder browsing: type filter (Gambar / PDF / Dokumen) above the grid
+            LinearLayout wrap = new LinearLayout(this);
+            wrap.setOrientation(LinearLayout.VERTICAL);
+            filterBar = new FilterBar(this, new FilterBar.OnChange() {
+                @Override
+                public void onFilterChanged(int mask) {
+                    refilter();
+                }
+            });
+            wrap.addView(filterBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+            wrap.addView(root, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+            setContentView(wrap);
+        }
 
         if (albumMode) setupDrag();
         updateTitle();
@@ -136,11 +156,17 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
             @Override
             public void done(List<MediaItem> r) {
                 if (my != loadToken) return;
-                if (r == null) r = new ArrayList<>();
-                if (sortDesc) Collections.reverse(r);
-                applyItems(r);
+                allItems = r == null ? new ArrayList<MediaItem>() : r;
+                refilter();
             }
         });
+    }
+
+    /** Folder mode: apply the type filter and sort direction to everything found in the folder. */
+    private void refilter() {
+        List<MediaItem> f = FilterBar.apply(allItems, filterBar.mask());
+        if (sortDesc) Collections.reverse(f);
+        applyItems(f);
     }
 
     private void applyItems(List<MediaItem> list) {
@@ -155,7 +181,8 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
         if (items.isEmpty()) {
             empty.setText(albumMode
                     ? "Album masih kosong.\nPilih menu \"Tambah media\" untuk mengisinya."
-                    : "Tidak ada gambar atau PDF di folder ini.");
+                    : allItems.isEmpty() ? "Tidak ada gambar, PDF, atau dokumen Word di folder ini."
+                    : "Tidak ada file yang cocok dengan filter.\nAktifkan Gambar / PDF / Dokumen di atas.");
             empty.setVisibility(View.VISIBLE);
         } else {
             empty.setVisibility(View.GONE);
@@ -439,8 +466,7 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
                 return true;
             case 20:
                 sortDesc = !sortDesc;
-                Collections.reverse(items);
-                adapter.notifyDataSetChanged();
+                refilter();
                 Toast.makeText(this, sortDesc ? "Urut Z–A" : "Urut A–Z", Toast.LENGTH_SHORT).show();
                 return true;
             case 21:

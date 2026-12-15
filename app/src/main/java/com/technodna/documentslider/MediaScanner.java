@@ -105,7 +105,9 @@ public final class MediaScanner {
             Uri uri = MediaStore.Files.getContentUri("external");
             String sel = MediaStore.Files.FileColumns.MEDIA_TYPE + "=" + MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE
                     + " OR " + MediaStore.Files.FileColumns.MIME_TYPE + "='application/pdf'"
-                    + " OR " + MediaStore.Files.FileColumns.DATA + " LIKE '%.pdf'";
+                    + " OR " + MediaStore.Files.FileColumns.DATA + " LIKE '%.pdf'"
+                    + " OR " + MediaStore.Files.FileColumns.DATA + " LIKE '%.doc'"
+                    + " OR " + MediaStore.Files.FileColumns.DATA + " LIKE '%.docx'";
             cur = c.getContentResolver().query(uri, new String[]{MediaStore.Files.FileColumns.DATA}, sel, null, null);
             if (cur != null) {
                 while (cur.moveToNext()) {

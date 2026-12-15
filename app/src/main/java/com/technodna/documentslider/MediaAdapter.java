@@ -60,7 +60,9 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.VH> {
     public void onBindViewHolder(@NonNull final VH h, int position) {
         MediaItem it = items.get(position);
         h.name.setText(it.name);
-        h.badge.setVisibility(it.pdf ? View.VISIBLE : View.GONE);
+        h.badge.setVisibility(it.pdf || it.doc ? View.VISIBLE : View.GONE);
+        h.badge.setText(it.pdf ? "PDF" : "DOC");
+        h.badge.setBackgroundResource(it.pdf ? R.drawable.bg_badge : R.drawable.bg_badge_doc);
         h.num.setVisibility(showNumbers ? View.VISIBLE : View.GONE);
         h.num.setText(String.valueOf(position + 1));
         boolean sel = selected.contains(it.uri);

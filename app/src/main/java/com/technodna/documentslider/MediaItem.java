@@ -9,19 +9,28 @@ import java.io.File;
 import java.util.Comparator;
 import java.util.Locale;
 
-/** One image or PDF document. Identified by its uri string. */
+/** One image, PDF or Word document. Identified by its uri string. */
 public final class MediaItem {
+    public static final int KIND_IMAGE = 1;
+    public static final int KIND_PDF = 2;
+    public static final int KIND_DOC = 4;
+    public static final int KIND_ALL = KIND_IMAGE | KIND_PDF | KIND_DOC;
+
     public final String uri;
     public final String name;
     public final String folder;
+    public final int kind;
     public final boolean pdf;
+    public final boolean doc;
     public final long modified;
 
-    public MediaItem(String uri, String name, String folder, boolean pdf, long modified) {
+    public MediaItem(String uri, String name, String folder, int kind, long modified) {
         this.uri = uri;
         this.name = name;
         this.folder = folder == null ? "" : folder;
-        this.pdf = pdf;
+        this.kind = kind;
+        this.pdf = kind == KIND_PDF;
+        this.doc = kind == KIND_DOC;
         this.modified = modified;
     }
 
@@ -33,6 +42,12 @@ public final class MediaItem {
         return n != null && n.toLowerCase(Locale.ROOT).endsWith(".pdf");
     }
 
+    public static boolean isDocName(String n) {
+        if (n == null) return false;
+        String l = n.toLowerCase(Locale.ROOT);
+        return l.endsWith(".docx") || l.endsWith(".doc");
+    }
+
     public static boolean isImageName(String n) {
         if (n == null) return false;
         String l = n.toLowerCase(Locale.ROOT);
@@ -40,13 +55,21 @@ public final class MediaItem {
                 || l.endsWith(".webp") || l.endsWith(".bmp") || l.endsWith(".heic") || l.endsWith(".heif");
     }
 
+    /** Word lock/temp files ("~$report.docx") are not real documents. */
     public static boolean isSupportedName(String n) {
-        return isPdfName(n) || isImageName(n);
+        if (n == null || n.startsWith("~$")) return false;
+        return isPdfName(n) || isImageName(n) || isDocName(n);
+    }
+
+    public static int kindOfName(String n) {
+        if (isPdfName(n)) return KIND_PDF;
+        if (isDocName(n)) return KIND_DOC;
+        return KIND_IMAGE;
     }
 
     public static MediaItem fromFile(File f) {
         return new MediaItem(Uri.fromFile(f).toString(), f.getName(),
-                f.getParent(), isPdfName(f.getName()), f.lastModified());
+                f.getParent(), kindOfName(f.getName()), f.lastModified());
     }
 
     public static MediaItem fromUri(Context c, Uri u) {
@@ -68,8 +91,15 @@ public final class MediaItem {
             type = c.getContentResolver().getType(u);
         } catch (Exception ignored) {
         }
-        boolean pdf = isPdfName(name) || "application/pdf".equals(type);
-        return new MediaItem(u.toString(), name, "", pdf, 0);
+        int kind = kindOfName(name);
+        if (kind == KIND_IMAGE && type != null) {
+            if (type.equals("application/pdf")) kind = KIND_PDF;
+            else if (type.equals("application/msword")
+                    || type.equals("application/vnd.openxmlformats-officedocument.wordprocessingml.document")) {
+                kind = KIND_DOC;
+            }
+        }
+        return new MediaItem(u.toString(), name, "", kind, 0);
     }
 
     /** Case-insensitive natural ordering: "img2" sorts before "img10". */

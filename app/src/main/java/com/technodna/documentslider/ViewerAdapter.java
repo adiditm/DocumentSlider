@@ -17,7 +17,7 @@ public class ViewerAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
         void onPdfPage(int itemPosition, int page, int count);
     }
 
-    private static final int T_IMAGE = 0, T_PDF = 1;
+    private static final int T_IMAGE = 0, T_PDF = 1, T_DOC = 2;
 
     private final Context ctx;
     private final List<MediaItem> items;
@@ -36,7 +36,8 @@ public class ViewerAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
 
     @Override
     public int getItemViewType(int position) {
-        return items.get(position).pdf ? T_PDF : T_IMAGE;
+        MediaItem m = items.get(position);
+        return m.pdf ? T_PDF : m.doc ? T_DOC : T_IMAGE;
     }
 
     @Override
@@ -63,6 +64,15 @@ public class ViewerAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
         }
     }
 
+    private static final class DocVH extends RecyclerView.ViewHolder {
+        final DocWebView view;
+
+        DocVH(DocWebView v) {
+            super(v);
+            view = v;
+        }
+    }
+
     @NonNull
     @Override
     public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
@@ -83,6 +93,12 @@ public class ViewerAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
             holder[0] = new PdfVH(p);
             return holder[0];
         }
+        if (type == T_DOC) {
+            DocWebView w = new DocWebView(ctx);
+            w.setLayoutParams(lp);
+            w.setTapListener(tap);
+            return new DocVH(w);
+        }
         ZoomImageView z = new ZoomImageView(ctx);
         z.setLayoutParams(lp);
         z.setTapListener(tap);
@@ -94,6 +110,10 @@ public class ViewerAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
         final MediaItem it = items.get(position);
         if (h instanceof PdfVH) {
             ((PdfVH) h).view.open(it.uriObj());
+            return;
+        }
+        if (h instanceof DocVH) {
+            ((DocVH) h).view.open(it);
             return;
         }
         final ImgVH vh = (ImgVH) h;
@@ -123,6 +143,8 @@ public class ViewerAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
     public void onViewRecycled(@NonNull RecyclerView.ViewHolder h) {
         if (h instanceof PdfVH) {
             ((PdfVH) h).view.release();
+        } else if (h instanceof DocVH) {
+            ((DocVH) h).view.release();
         } else if (h instanceof ImgVH) {
             ImgVH vh = (ImgVH) h;
             vh.token++;

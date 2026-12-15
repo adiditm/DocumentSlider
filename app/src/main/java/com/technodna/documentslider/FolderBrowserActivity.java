@@ -120,7 +120,7 @@ public class FolderBrowserActivity extends BaseActivity {
                 @Override
                 public void done(Integer n) {
                     if (my != token || n == null) return;
-                    openBtn.setText("Buka folder ini  (" + n + " gambar/PDF)");
+                    openBtn.setText("Buka folder ini  (" + n + " gambar/PDF/dokumen)");
                 }
             });
         }

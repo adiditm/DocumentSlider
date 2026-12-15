@@ -61,8 +61,10 @@ public final class AlbumStore {
                 JSONArray its = o.getJSONArray("items");
                 for (int j = 0; j < its.length(); j++) {
                     JSONObject it = its.getJSONObject(j);
+                    int kind = it.optInt("k", it.optBoolean("p", false)
+                            ? MediaItem.KIND_PDF : MediaItem.kindOfName(it.getString("n")));
                     a.items.add(new MediaItem(it.getString("u"), it.getString("n"),
-                            it.optString("f", ""), it.optBoolean("p", false), 0));
+                            it.optString("f", ""), kind, 0));
                 }
                 albums.add(a);
             }
@@ -85,6 +87,7 @@ public final class AlbumStore {
                     it.put("n", m.name);
                     it.put("f", m.folder);
                     it.put("p", m.pdf);
+                    it.put("k", m.kind);
                     its.put(it);
                 }
                 o.put("items", its);
