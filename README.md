@@ -1,1 +1,23 @@
-# DocumentSlider
+﻿# Document Slider
+
+Viewer gambar, PDF, dan dokumen Word (.doc/.docx) dengan album buatan sendiri. Ada dua versi:
+
+## Android (5.0+)
+Folder `app/`. Build: `gradlew assembleDebug` -> `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Windows 10 / 11 (x64)
+Folder `windows/DocumentSlider/` (WPF, .NET 8). Build jadi satu file `.exe` mandiri (tidak perlu memasang .NET):
+
+```
+cd windows\DocumentSlider
+dotnet publish -c Release -r win-x64 --self-contained true -o ..\publish ^
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none
+```
+
+- PDF memakai mesin PDF bawaan Windows; dokumen Word ditampilkan lewat Microsoft Edge WebView2 Runtime (sudah ada di Windows 11 dan Windows 10 yang ter-update).
+- Data (album, pengaturan) disimpan di `%APPDATA%\DocumentSlider`.
+- Argumen baris perintah: `DocumentSlider.exe <file atau folder>`, `--picker`, `--albums`, `--album=NAMA`.
+- Bisa dipakai lewat Explorer: klik kanan file -> Buka dengan -> DocumentSlider.exe.
+
+Fitur yang sama di kedua versi: buka folder sebagai thumbnail (urut nama), viewer layar penuh dengan geser kiri-kanan,
+filter Gambar/PDF/Dokumen, pilih folder untuk mempersempit pencarian, dan album dengan urutan manual.

@@ -9,3 +9,9 @@ captures/
 *.jks
 
 *.apk
+
+# Windows build output
+*.exe
+windows/publish/
+windows/**/bin/
+windows/**/obj/

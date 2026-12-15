@@ -1,0 +1,270 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Windows.Data.Pdf;
+
+namespace DocumentSlider
+{
+    /// <summary>
+    /// PDF viewer: all pages stacked vertically, only the pages near the viewport are rendered
+    /// (Windows built-in PDF engine). Ctrl+wheel / +/- zoom, wheel scrolls.
+    /// </summary>
+    public sealed class PdfDocView : DocViewBase
+    {
+        sealed class Slot
+        {
+            public Border Frame;
+            public Image Img;
+            public double Ratio = 1.414;
+            public int RenderedPx;
+            public bool Rendering;
+        }
+
+        readonly ScrollViewer sv = new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Focusable = true,
+            Background = new SolidColorBrush(Color.FromRgb(0x4A, 0x4A, 0x4A))
+        };
+        readonly StackPanel stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 0) };
+        readonly TextBlock msg = new TextBlock
+        {
+            Foreground = Brushes.Gainsboro,
+            FontSize = 15,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextAlignment = TextAlignment.Center,
+            TextWrapping = TextWrapping.Wrap,
+            MaxWidth = 520
+        };
+        readonly Border badge;
+        readonly TextBlock badgeText;
+        readonly DispatcherTimer renderTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(70) };
+        readonly DispatcherTimer badgeTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1400) };
+        readonly List<Slot> slots = new List<Slot>();
+        PdfDocument doc;
+        double zoom = 1;
+        bool released;
+
+        public override bool CanSwipe => zoom <= 1.01;
+
+        public PdfDocView()
+        {
+            Focusable = true;
+            sv.Content = stack;
+            Children.Add(sv);
+            Children.Add(msg);
+            badgeText = new TextBlock { Foreground = Brushes.White, FontSize = 14, Margin = new Thickness(14, 6, 14, 6) };
+            badge = new Border
+            {
+                Background = new SolidColorBrush(Color.FromArgb(0xCC, 0, 0, 0)),
+                CornerRadius = new CornerRadius(16),
+                Child = badgeText,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(0, 0, 0, 18),
+                Visibility = Visibility.Collapsed,
+                IsHitTestVisible = false
+            };
+            Children.Add(badge);
+
+            sv.ScrollChanged += (s, e) => { Schedule(); ShowBadge(); };
+            sv.SizeChanged += (s, e) => { Relayout(); Schedule(); };
+            sv.PreviewMouseWheel += OnWheel;
+            sv.PreviewMouseLeftButtonDown += (s, e) =>
+            {
+                sv.Focus();
+                if (e.ClickCount == 2) { if (zoom > 1.01) ZoomReset(); else ZoomBy(2); }
+            };
+            renderTimer.Tick += (s, e) => { renderTimer.Stop(); RenderVisible(); };
+            badgeTimer.Tick += (s, e) => { badgeTimer.Stop(); badge.Visibility = Visibility.Collapsed; };
+            GotFocus += (s, e) => sv.Focus();
+        }
+
+        public override async void Open(MediaItem item)
+        {
+            msg.Text = "Memuat PDF…";
+            try
+            {
+                doc = await PdfDoc.OpenAsync(item.Path);
+                if (released) return;
+                uint n = doc.PageCount;
+                if (n == 0) { msg.Text = "PDF ini tidak berisi halaman."; return; }
+                var d = doc;
+                double[] ratios = await Task.Run(() => PdfDoc.Ratios(d));
+                if (released) return;
+                for (int i = 0; i < n; i++)
+                {
+                    var img = new Image { Stretch = Stretch.Fill };
+                    RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+                    var frame = new Border { Background = Brushes.White, Child = img, Margin = new Thickness(0, 0, 0, 10), HorizontalAlignment = HorizontalAlignment.Center };
+                    slots.Add(new Slot { Frame = frame, Img = img, Ratio = ratios[i] });
+                    stack.Children.Add(frame);
+                }
+                msg.Visibility = Visibility.Collapsed;
+                Relayout();
+                Schedule();
+                sv.Focus();
+                ShowBadge();
+            }
+            catch (Exception ex)
+            {
+                if (released) return;
+                string m = ex.Message ?? "";
+                msg.Text = "Tidak dapat membuka PDF ini.\n" + (m.Contains("password", StringComparison.OrdinalIgnoreCase) || ex.HResult == unchecked((int)0x80070056)
+                    ? "Dokumen dilindungi kata sandi." : m);
+            }
+        }
+
+        public override void Release()
+        {
+            released = true;
+            renderTimer.Stop();
+            badgeTimer.Stop();
+            foreach (var s in slots) s.Img.Source = null;
+            slots.Clear();
+            stack.Children.Clear();
+            doc = null;
+        }
+
+        // ---- layout
+
+        double BaseWidth()
+        {
+            if (slots.Count == 0) return 100;
+            double vw = Math.Max(100, sv.ViewportWidth - 28), vh = Math.Max(100, sv.ViewportHeight - 16);
+            double w = Math.Min(vw, vh / slots[0].Ratio); // first page fits completely in the window
+            return Math.Max(80, w) * zoom;
+        }
+
+        void Relayout()
+        {
+            if (slots.Count == 0) return;
+            double w = BaseWidth();
+            foreach (var s in slots)
+            {
+                s.Frame.Width = w;
+                s.Frame.Height = Math.Max(10, w * s.Ratio);
+            }
+        }
+
+        public override void ZoomReset()
+        {
+            SetZoom(1);
+        }
+
+        public override void ZoomBy(double factor)
+        {
+            SetZoom(zoom * factor);
+        }
+
+        void SetZoom(double z)
+        {
+            z = Math.Max(0.25, Math.Min(6, z));
+            if (Math.Abs(z - zoom) < 0.0001) return;
+            double rel = sv.ExtentHeight > 0 ? (sv.VerticalOffset + sv.ViewportHeight / 2) / sv.ExtentHeight : 0;
+            zoom = z;
+            Relayout();
+            sv.UpdateLayout();
+            sv.ScrollToVerticalOffset(rel * sv.ExtentHeight - sv.ViewportHeight / 2);
+            if (zoom <= 1.01) sv.ScrollToHorizontalOffset(0);
+            Schedule();
+            ShowBadge();
+        }
+
+        void OnWheel(object sender, MouseWheelEventArgs e)
+        {
+            if (Keyboard.Modifiers == ModifierKeys.Control)
+            {
+                ZoomBy(Math.Pow(1.15, e.Delta / 120.0));
+                e.Handled = true;
+            }
+            else if (Keyboard.Modifiers == ModifierKeys.Shift)
+            {
+                sv.ScrollToHorizontalOffset(sv.HorizontalOffset - e.Delta);
+                e.Handled = true;
+            }
+            else
+            {
+                sv.ScrollToVerticalOffset(sv.VerticalOffset - e.Delta);
+                e.Handled = true;
+            }
+        }
+
+        // ---- rendering only what is near the viewport
+
+        void Schedule()
+        {
+            renderTimer.Stop();
+            renderTimer.Start();
+        }
+
+        void RenderVisible()
+        {
+            if (released || doc == null || slots.Count == 0) return;
+            double top = sv.VerticalOffset, vh = sv.ViewportHeight;
+            double dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
+            double y = stack.Margin.Top;
+            for (int i = 0; i < slots.Count; i++)
+            {
+                var s = slots[i];
+                double h = s.Frame.Height + s.Frame.Margin.Bottom;
+                double pageTop = y, pageBottom = y + h;
+                y += h;
+                bool near = pageBottom > top - vh && pageTop < top + vh * 2;
+                bool far = pageBottom < top - vh * 3 || pageTop > top + vh * 4;
+                if (far && s.Img.Source != null)
+                {
+                    s.Img.Source = null;
+                    s.RenderedPx = 0;
+                }
+                if (!near || s.Rendering) continue;
+                int need = (int)Math.Ceiling(s.Frame.Width * dpi);
+                if (s.RenderedPx >= need * 0.95 && s.Img.Source != null) continue;
+                RenderPage(i, need);
+            }
+        }
+
+        async void RenderPage(int i, int px)
+        {
+            var s = slots[i];
+            s.Rendering = true;
+            var d = doc;
+            try
+            {
+                var bmp = await PdfDoc.RenderAsync(d, (uint)i, px);
+                if (released || d != doc) return;
+                s.Img.Source = bmp;
+                s.RenderedPx = px;
+            }
+            catch { }
+            finally
+            {
+                s.Rendering = false;
+                if (!released) Schedule();
+            }
+        }
+
+        void ShowBadge()
+        {
+            if (slots.Count == 0 || released) return;
+            double mid = sv.VerticalOffset + sv.ViewportHeight / 2, y = stack.Margin.Top;
+            int page = slots.Count;
+            for (int i = 0; i < slots.Count; i++)
+            {
+                y += slots[i].Frame.Height + slots[i].Frame.Margin.Bottom;
+                if (y >= mid) { page = i + 1; break; }
+            }
+            badgeText.Text = "Halaman " + page + " / " + slots.Count + (Math.Abs(zoom - 1) > 0.01 ? "   •   " + Math.Round(zoom * 100) + "%" : "");
+            badge.Visibility = Visibility.Visible;
+            badgeTimer.Stop();
+            badgeTimer.Start();
+        }
+    }
+}
