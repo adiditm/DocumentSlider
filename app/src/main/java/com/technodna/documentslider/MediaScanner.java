@@ -129,6 +129,13 @@ public final class MediaScanner {
         return new ArrayList<>(found.values());
     }
 
+    /** Every supported file inside dir and all its subfolders (complete, independent of MediaStore). */
+    public static List<MediaItem> scanFolderTree(File dir) {
+        Map<String, MediaItem> found = new LinkedHashMap<>();
+        walk(dir, 1, found, new HashSet<String>()); // depth 1: do not skip a folder called "Android"
+        return new ArrayList<>(found.values());
+    }
+
     private static void walk(File dir, int depth, Map<String, MediaItem> out, Set<String> seen) {
         if (depth > 14) return;
         File[] files = dir.listFiles();

@@ -63,11 +63,18 @@ public class MainActivity extends BaseActivity {
                         });
                     }
                 }));
-        root.addView(card("Buka File", "Pilih satu atau beberapa gambar / PDF / dokumen Word secara individu.",
+        root.addView(card("Buka File", "Cari & pilih satu atau beberapa gambar / PDF / dokumen Word (bisa dipersempit per folder dan jenis file).",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        pickFiles();
+                        withStorage(new Runnable() {
+                            @Override
+                            public void run() {
+                                Intent i = new Intent(MainActivity.this, PickerActivity.class);
+                                i.putExtra(PickerActivity.EXTRA_OPEN, true);
+                                startActivity(i);
+                            }
+                        });
                     }
                 }));
         root.addView(card("Album", "Kumpulkan gambar & PDF dari berbagai folder, atur urutannya sendiri.",
@@ -112,40 +119,5 @@ public class MainActivity extends BaseActivity {
         d.setPadding(0, dp(4), 0, 0);
         c.addView(d);
         return c;
-    }
-
-    private void pickFiles() {
-        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
-        i.setType("*/*");
-        i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "application/pdf", "application/msword",
-                "application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
-        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-        i.addCategory(Intent.CATEGORY_OPENABLE);
-        try {
-            startActivityForResult(Intent.createChooser(i, "Pilih gambar / PDF"), REQ_PICK_FILES);
-        } catch (Exception e) {
-            Toast.makeText(this, "Tidak ada aplikasi pemilih file", Toast.LENGTH_LONG).show();
-        }
-    }
-
-    @Override
-    protected void onActivityResult(int req, int res, Intent data) {
-        super.onActivityResult(req, res, data);
-        if (req != REQ_PICK_FILES || res != RESULT_OK || data == null) return;
-        List<Uri> uris = new ArrayList<>();
-        ClipData cd = data.getClipData();
-        if (cd != null) {
-            for (int i = 0; i < cd.getItemCount(); i++) uris.add(cd.getItemAt(i).getUri());
-        } else if (data.getData() != null) {
-            uris.add(data.getData());
-        }
-        List<MediaItem> items = new ArrayList<>();
-        for (Uri u : uris) if (u != null) items.add(MediaItem.fromUri(this, u));
-        if (items.isEmpty()) return;
-        Collections.sort(items, MediaItem.BY_NAME);
-        Session.set(items, "File terpilih");
-        Intent v = new Intent(this, ViewerActivity.class);
-        v.putExtra(ViewerActivity.EXTRA_START, 0);
-        startActivity(v);
     }
 }

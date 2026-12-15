@@ -19,6 +19,11 @@ import java.util.Map;
 
 /** Minimal directory browser. Pick a folder to open all its images / PDFs. */
 public class FolderBrowserActivity extends BaseActivity {
+    /** Boolean extra: return the chosen folder instead of opening it. */
+    public static final String EXTRA_PICK = "pick";
+    public static final String EXTRA_RESULT_PATH = "path";
+
+    private boolean pickMode;
     private File current; // null = list of storage roots
     private Map<File, String> roots;
     private final List<File> entries = new ArrayList<>();
@@ -31,6 +36,8 @@ public class FolderBrowserActivity extends BaseActivity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        pickMode = getIntent().getBooleanExtra(EXTRA_PICK, false);
+        if (pickMode) setTitle("Pilih folder pencarian");
         roots = MediaScanner.storageRoots(this);
 
         LinearLayout root = new LinearLayout(this);
@@ -64,6 +71,13 @@ public class FolderBrowserActivity extends BaseActivity {
             @Override
             public void onClick(View v) {
                 if (current == null) return;
+                if (pickMode) { // used to narrow a search: hand the folder back to the caller
+                    Intent r = new Intent();
+                    r.putExtra(EXTRA_RESULT_PATH, current.getAbsolutePath());
+                    setResult(RESULT_OK, r);
+                    finish();
+                    return;
+                }
                 Intent i = new Intent(FolderBrowserActivity.this, MediaGridActivity.class);
                 i.putExtra(MediaGridActivity.EXTRA_MODE, MediaGridActivity.MODE_FOLDER);
                 i.putExtra(MediaGridActivity.EXTRA_PATH, current.getAbsolutePath());
@@ -109,7 +123,7 @@ public class FolderBrowserActivity extends BaseActivity {
                 labels.add("📁  " + f.getName());
             }
             openBtn.setEnabled(true);
-            openBtn.setText("Buka folder ini…");
+            openBtn.setText(pickMode ? "Pilih folder ini" : "Buka folder ini…");
             final int my = ++token;
             Bg.call(new java.util.concurrent.Callable<Integer>() {
                 @Override
@@ -120,7 +134,8 @@ public class FolderBrowserActivity extends BaseActivity {
                 @Override
                 public void done(Integer n) {
                     if (my != token || n == null) return;
-                    openBtn.setText("Buka folder ini  (" + n + " gambar/PDF/dokumen)");
+                    openBtn.setText((pickMode ? "Pilih folder ini" : "Buka folder ini")
+                            + "  (" + n + " gambar/PDF/dokumen)");
                 }
             });
         }
