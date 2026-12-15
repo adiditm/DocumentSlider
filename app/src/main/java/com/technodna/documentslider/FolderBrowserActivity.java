@@ -3,11 +3,13 @@ package com.technodna.documentslider;
 import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
@@ -44,14 +46,43 @@ public class FolderBrowserActivity extends BaseActivity {
         root.setOrientation(LinearLayout.VERTICAL);
 
         pathView = new TextView(this);
-        pathView.setPadding(dp(16), dp(12), dp(16), dp(12));
+        pathView.setPadding(dp(14), dp(12), dp(14), dp(12));
         pathView.setBackgroundColor(Color.WHITE);
-        pathView.setTextColor(getResources().getColor(R.color.primary_dark));
+        pathView.setTextColor(UiStyle.PRIMARY_DARK);
         pathView.setTextSize(14);
+        pathView.setGravity(Gravity.CENTER_VERTICAL);
+        UiStyle.setBtnContent(this, pathView, "", R.drawable.ic_folder, UiStyle.AMBER, 18);
         root.addView(pathView);
 
+        View div = new View(this);
+        div.setBackgroundColor(UiStyle.BORDER_LIGHT);
+        root.addView(div, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1))));
+
         ListView list = new ListView(this);
-        adapter = new ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, labels);
+        adapter = new ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, labels) {
+            @Override
+            public View getView(int pos, View cv, ViewGroup parent) {
+                LinearLayout row = new LinearLayout(FolderBrowserActivity.this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(dp(16), dp(12), dp(16), dp(12));
+                boolean isUp = entries.get(pos) == null;
+                ImageView iv = new ImageView(FolderBrowserActivity.this);
+                iv.setImageDrawable(UiStyle.tintedIcon(FolderBrowserActivity.this,
+                        isUp ? R.drawable.ic_arrow_up : R.drawable.ic_folder,
+                        isUp ? UiStyle.BLUE : UiStyle.AMBER, 20));
+                LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(20), dp(20));
+                ilp.rightMargin = dp(12);
+                row.addView(iv, ilp);
+
+                TextView tv = new TextView(FolderBrowserActivity.this);
+                tv.setText(labels.get(pos));
+                tv.setTextSize(15.5f);
+                tv.setTextColor(isUp ? UiStyle.BLUE : 0xFF1E293B);
+                row.addView(tv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                return row;
+            }
+        };
         list.setAdapter(adapter);
         list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             @Override
@@ -66,7 +97,9 @@ public class FolderBrowserActivity extends BaseActivity {
         });
         root.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        openBtn = new Button(this);
+        openBtn = UiStyle.styledBtn(this, "Pilih sebuah folder", R.drawable.ic_open, UiStyle.PRIMARY, Color.WHITE, 0);
+        openBtn.setGravity(Gravity.CENTER);
+        openBtn.setPadding(dp(16), dp(12), dp(16), dp(12));
         openBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -84,8 +117,10 @@ public class FolderBrowserActivity extends BaseActivity {
                 startActivity(i);
             }
         });
-        root.addView(openBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        olp.setMargins(dp(12), dp(8), dp(12), dp(12));
+        root.addView(openBtn, olp);
 
         setContentView(root);
         show(null);
@@ -110,20 +145,23 @@ public class FolderBrowserActivity extends BaseActivity {
             pathView.setText("Pilih penyimpanan");
             for (Map.Entry<File, String> e : roots.entrySet()) {
                 entries.add(e.getKey());
-                labels.add("📁  " + e.getValue());
+                labels.add(e.getValue());
             }
             openBtn.setEnabled(false);
-            openBtn.setText("Pilih sebuah folder");
+            UiStyle.setBtnContent(this, openBtn, "Pilih sebuah folder", R.drawable.ic_folder, UiStyle.NEUTRAL_FG, 18);
+            openBtn.setTextColor(UiStyle.NEUTRAL_FG);
         } else {
             pathView.setText(dir.getAbsolutePath());
             entries.add(null);
-            labels.add("⬆  ..");
+            labels.add("Kembali ke folder induk (..)");
             for (File f : MediaScanner.listSubfolders(dir)) {
                 entries.add(f);
-                labels.add("📁  " + f.getName());
+                labels.add(f.getName());
             }
             openBtn.setEnabled(true);
-            openBtn.setText(pickMode ? "Pilih folder ini" : "Buka folder ini…");
+            int iconRes = pickMode ? R.drawable.ic_check : R.drawable.ic_open;
+            openBtn.setTextColor(Color.WHITE);
+            UiStyle.setBtnContent(this, openBtn, pickMode ? "Pilih folder ini" : "Buka folder ini…", iconRes, Color.WHITE, 18);
             final int my = ++token;
             Bg.call(new java.util.concurrent.Callable<Integer>() {
                 @Override
@@ -134,8 +172,9 @@ public class FolderBrowserActivity extends BaseActivity {
                 @Override
                 public void done(Integer n) {
                     if (my != token || n == null) return;
-                    openBtn.setText((pickMode ? "Pilih folder ini" : "Buka folder ini")
-                            + "  (" + n + " gambar/PDF/dokumen)");
+                    UiStyle.setBtnContent(FolderBrowserActivity.this, openBtn,
+                            (pickMode ? "Pilih folder ini" : "Buka folder ini") + "  (" + n + " item)",
+                            pickMode ? R.drawable.ic_check : R.drawable.ic_open, Color.WHITE, 18);
                 }
             });
         }

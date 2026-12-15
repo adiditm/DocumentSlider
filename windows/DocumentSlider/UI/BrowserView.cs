@@ -123,18 +123,18 @@ namespace DocumentSlider
             switch (mode)
             {
                 case BrowserMode.Folder:
-                    sortBtn = Theme.Btn("Urutan: A → Z", Theme.OnLight, () =>
+                    sortBtn = Theme.IconBtn(Icons.Sort, "Urutan: A → Z", Theme.BtnSoftBlue, () =>
                     {
                         sortDesc = !sortDesc;
-                        sortBtn.Content = sortDesc ? "Urutan: Z → A" : "Urutan: A → Z";
+                        Theme.SetIconBtn(sortBtn, Icons.Sort, sortDesc ? "Urutan: Z → A" : "Urutan: A → Z");
                         ApplyFilter();
                     }, "Ubah urutan nama");
                     row1.Children.Add(sortBtn);
                     subCheck = new CheckBox { Content = "Sertakan subfolder", Margin = new Thickness(10, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
                     subCheck.Click += async (s, e) => await LoadFolderCore();
                     row1.Children.Add(subCheck);
-                    row1.Children.Add(Theme.Btn("Buka folder lain…", Theme.OnLight, () => main.PickAndOpenFolder()));
-                    row1.Children.Add(Theme.Btn("Tampilkan di Explorer", Theme.OnLight, () =>
+                    row1.Children.Add(Theme.IconBtn(Icons.FolderOpen, "Buka folder lain…", Theme.BtnSoftAmber, () => main.PickAndOpenFolder()));
+                    row1.Children.Add(Theme.IconBtn(Icons.External, "Tampilkan di Explorer", Theme.BtnSoftNeutral, () =>
                     {
                         if (folderDir != null) Process.Start(new ProcessStartInfo("explorer.exe", "\"" + folderDir + "\"") { UseShellExecute = true });
                     }));
@@ -142,9 +142,9 @@ namespace DocumentSlider
                     break;
 
                 case BrowserMode.Album:
-                    row1.Children.Add(Theme.Btn("＋ Tambah media", Theme.OnLight, AddMedia, "Cari gambar / PDF / dokumen dan masukkan ke album"));
-                    row1.Children.Add(Theme.Btn("▶ Buka dari awal", Theme.OnLight, () => OpenFrom(0)));
-                    var row2 = new WrapPanel { Margin = new Thickness(6, 0, 6, 4) };
+                    row1.Children.Add(Theme.IconBtn(Icons.Add, "Tambah media", Theme.BtnPrimary, AddMedia, "Cari gambar / PDF / dokumen dan masukkan ke album"));
+                    row1.Children.Add(Theme.IconBtn(Icons.Play, "Buka dari awal", Theme.BtnSuccess, () => OpenFrom(0)));
+                    var row2 = new WrapPanel { Margin = new Thickness(6, 2, 6, 4) };
                     row2.Children.Add(new TextBlock
                     {
                         Text = "Urutan:  seret thumbnail, atau pilih lalu pakai tombol →",
@@ -152,25 +152,25 @@ namespace DocumentSlider
                         Foreground = Brushes.Gray,
                         Margin = new Thickness(6, 0, 8, 0)
                     });
-                    row2.Children.Add(SelBtn("⏮ Awal", () => MoveSelection(i => 0)));
-                    row2.Children.Add(SelBtn("◀ Maju", () => MoveSelection(i => i - 1), "Geser satu posisi ke depan"));
-                    row2.Children.Add(SelBtn("Mundur ▶", () => MoveSelection(i => i + 1), "Geser satu posisi ke belakang"));
-                    row2.Children.Add(SelBtn("Akhir ⏭", () => MoveSelection(i => int.MaxValue)));
-                    row2.Children.Add(SelBtn("Ke nomor…", MoveToNumber));
-                    row2.Children.Add(SelBtn("Keluarkan dari album", RemoveSelected, "File asli tidak dihapus (Delete)"));
+                    row2.Children.Add(SelBtn(Icons.First, "Awal", Theme.BtnSoftAmber, () => MoveSelection(i => 0)));
+                    row2.Children.Add(SelBtn(Icons.Prev, "Maju", Theme.BtnSoftNeutral, () => MoveSelection(i => i - 1), "Geser satu posisi ke depan"));
+                    row2.Children.Add(SelBtn(Icons.Next, "Mundur", Theme.BtnSoftNeutral, () => MoveSelection(i => i + 1), "Geser satu posisi ke belakang"));
+                    row2.Children.Add(SelBtn(Icons.Last, "Akhir", Theme.BtnSoftAmber, () => MoveSelection(i => int.MaxValue)));
+                    row2.Children.Add(SelBtn(Icons.Number, "Ke nomor…", Theme.BtnSoftBlue, MoveToNumber));
+                    row2.Children.Add(SelBtn(Icons.Delete, "Keluarkan dari album", Theme.BtnSoftDanger, RemoveSelected, "File asli tidak dihapus (Delete)"));
                     tools.Children.Add(row2);
                     break;
 
                 default: // pickers
-                    var scopeRow = new DockPanel { Margin = new Thickness(6, 2, 6, 2) };
-                    var pick = Theme.Btn("📁 Pilih folder…", Theme.OnLight, ChooseScope, "Persempit pencarian ke satu folder (termasuk subfolder)");
+                    var scopeRow = new DockPanel { Margin = new Thickness(6, 3, 6, 3) };
+                    var pick = Theme.IconBtn(Icons.FolderOpen, "Pilih folder…", Theme.BtnSoftAmber, ChooseScope, "Persempit pencarian ke satu folder (termasuk subfolder)");
                     DockPanel.SetDock(pick, Dock.Left);
                     scopeRow.Children.Add(pick);
-                    var more = Theme.Btn("⋯", Theme.OnLight, () => { }, "Lokasi pencarian & pindai ulang");
-                    more.Click += (s, e) => ShowMoreMenu(more);
+                    Button more = null;
+                    more = Theme.IconBtn(Icons.More, "Opsi", Theme.BtnSoftNeutral, () => ShowMoreMenu(more), "Lokasi pencarian & pindai ulang");
                     DockPanel.SetDock(more, Dock.Right);
                     scopeRow.Children.Add(more);
-                    scopeClear = Theme.Btn("✕ Semua folder", Theme.OnLight, () => SetScope(null));
+                    scopeClear = Theme.IconBtn(Icons.Close, "Semua folder", Theme.BtnSoftNeutral, () => SetScope(null));
                     DockPanel.SetDock(scopeClear, Dock.Right);
                     scopeRow.Children.Add(scopeClear);
                     scopeLabel = new TextBlock
@@ -184,8 +184,8 @@ namespace DocumentSlider
                     tools.Children.Add(scopeRow);
 
                     var row2p = new DockPanel { Margin = new Thickness(6, 0, 6, 4) };
-                    var selAll = Theme.Btn("Pilih semua yang tampil", Theme.OnLight, () => { list.SelectAll(); });
-                    var clear = Theme.Btn("Kosongkan pilihan", Theme.OnLight, () => { list.UnselectAll(); });
+                    var selAll = Theme.IconBtn(Icons.SelectAll, "Pilih semua yang tampil", Theme.BtnSoftBlue, () => { list.SelectAll(); });
+                    var clear = Theme.IconBtn(Icons.Deselect, "Kosongkan pilihan", Theme.BtnSoftDanger, () => { list.UnselectAll(); });
                     DockPanel.SetDock(clear, Dock.Right);
                     DockPanel.SetDock(selAll, Dock.Right);
                     row2p.Children.Add(clear);
@@ -209,20 +209,22 @@ namespace DocumentSlider
                     break;
             }
 
-            tools.Children.Add(new Border { Height = 1, Background = new SolidColorBrush(Color.FromRgb(0xDD, 0xDD, 0xDD)) });
+            tools.Children.Add(new Border { Height = 1, Background = Theme.BorderLight });
             DockPanel.SetDock(tools, Dock.Top);
             root.Children.Add(tools);
 
             // ---- bottom bar (status, pick action)
             var bottom = new DockPanel { Background = Brushes.White, LastChildFill = true };
-            var bline = new Border { Height = 1, Background = new SolidColorBrush(Color.FromRgb(0xDD, 0xDD, 0xDD)) };
+            var bline = new Border { Height = 1, Background = Theme.BorderLight };
             DockPanel.SetDock(bline, Dock.Top);
             bottom.Children.Add(bline);
             status = new TextBlock { Margin = new Thickness(12, 6, 12, 6), VerticalAlignment = VerticalAlignment.Center, Foreground = Brushes.DimGray };
             if (IsPick)
             {
-                actionBtn = new Button { Padding = new Thickness(18, 7, 18, 7), Margin = new Thickness(6), FontSize = 14, FontWeight = FontWeights.SemiBold };
-                actionBtn.Click += (s, e) => CommitPick();
+                actionBtn = Theme.IconBtn(Icons.FileSearch, "Pilih gambar / PDF / dokumen",
+                    mode == BrowserMode.PickForOpen ? Theme.BtnSuccess : Theme.BtnPrimary, CommitPick);
+                actionBtn.Padding = new Thickness(16, 7, 16, 7);
+                actionBtn.Margin = new Thickness(6);
                 DockPanel.SetDock(actionBtn, Dock.Right);
                 bottom.Children.Add(actionBtn);
             }
@@ -321,9 +323,9 @@ namespace DocumentSlider
             OnSelectionChanged();
         }
 
-        Button SelBtn(string text, Action click, string tip = null)
+        Button SelBtn(Geometry icon, string text, Style style, Action click, string tip = null)
         {
-            var b = Theme.Btn(text, Theme.OnLight, click, tip);
+            var b = Theme.IconBtn(icon, text, style, click, tip);
             selectionButtons.Add(b);
             return b;
         }
@@ -466,7 +468,7 @@ namespace DocumentSlider
         void ShowMoreMenu(Button anchor)
         {
             var m = new ContextMenu { PlacementTarget = anchor, Placement = PlacementMode.Bottom };
-            var add = new MenuItem { Header = "Tambah lokasi pencarian…" };
+            var add = new MenuItem { Header = "Tambah lokasi pencarian…", Icon = Icons.Make(Icons.Add, 14, Theme.Primary) };
             add.Click += async (s, e) =>
             {
                 var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Tambah folder ke lokasi pencarian" };
@@ -480,15 +482,15 @@ namespace DocumentSlider
             m.Items.Add(add);
             if (Settings.Data.ExtraRoots.Count > 0)
             {
-                var reset = new MenuItem { Header = "Hapus semua lokasi tambahan (" + Settings.Data.ExtraRoots.Count + ")" };
+                var reset = new MenuItem { Header = "Hapus semua lokasi tambahan (" + Settings.Data.ExtraRoots.Count + ")", Icon = Icons.Make(Icons.Delete, 14, Theme.Danger) };
                 reset.Click += async (s, e) => { Settings.Data.ExtraRoots.Clear(); Settings.Save(); await ScanPick(false, true); };
                 m.Items.Add(reset);
             }
             m.Items.Add(new Separator());
-            var rescan = new MenuItem { Header = "Pindai ulang" };
+            var rescan = new MenuItem { Header = "Pindai ulang", Icon = Icons.Make(Icons.Refresh, 14, Theme.Blue) };
             rescan.Click += async (s, e) => await ScanPick(false, true);
             m.Items.Add(rescan);
-            var drives = new MenuItem { Header = "Pindai seluruh drive (lebih lama)" };
+            var drives = new MenuItem { Header = "Pindai seluruh drive (lebih lama)", Icon = Icons.Make(Icons.FileSearch, 14, Theme.Amber) };
             drives.Click += async (s, e) => { scopeDir = null; UpdateScopeRow(); await ScanPick(true, true); };
             m.Items.Add(drives);
             m.IsOpen = true;
@@ -546,9 +548,15 @@ namespace DocumentSlider
             if (actionBtn != null)
             {
                 actionBtn.IsEnabled = n > 0;
-                actionBtn.Content = n == 0
-                    ? "Pilih gambar / PDF / dokumen"
-                    : mode == BrowserMode.PickForOpen ? "Buka " + n + " item" : "Tambahkan " + n + " item ke album";
+                if (n == 0)
+                {
+                    Theme.SetIconBtn(actionBtn, Icons.FileSearch, "Pilih gambar / PDF / dokumen");
+                }
+                else
+                {
+                    Theme.SetIconBtn(actionBtn, mode == BrowserMode.PickForOpen ? Icons.Play : Icons.Add,
+                        mode == BrowserMode.PickForOpen ? "Buka " + n + " item" : "Tambahkan " + n + " item ke album");
+                }
             }
         }
 
@@ -740,22 +748,22 @@ namespace DocumentSlider
             if (sel.Count == 0) return null;
             var menu = new ContextMenu();
 
-            var open = new MenuItem { Header = "Buka", FontWeight = FontWeights.SemiBold };
+            var open = new MenuItem { Header = "Buka", FontWeight = FontWeights.SemiBold, Icon = Icons.Make(Icons.Play, 14, Theme.Emerald) };
             open.Click += (s, e) => OpenItem(sel[0]);
             menu.Items.Add(open);
 
             if (mode != BrowserMode.Album)
             {
-                var addTo = new MenuItem { Header = "Tambahkan ke album" };
+                var addTo = new MenuItem { Header = "Tambahkan ke album", Icon = Icons.Make(Icons.Album, 14, Theme.Purple) };
                 foreach (var a in AlbumStore.Instance.Albums)
                 {
                     var target = a;
-                    var mi = new MenuItem { Header = a.Name };
+                    var mi = new MenuItem { Header = a.Name, Icon = Icons.Make(Icons.Folder, 14, Theme.Purple) };
                     mi.Click += (s, e) => AddToAlbum(target, sel.Select(g => g.Item));
                     addTo.Items.Add(mi);
                 }
                 if (AlbumStore.Instance.Albums.Count > 0) addTo.Items.Add(new Separator());
-                var newAlbum = new MenuItem { Header = "Album baru…" };
+                var newAlbum = new MenuItem { Header = "Album baru…", Icon = Icons.Make(Icons.Add, 14, Theme.Primary) };
                 newAlbum.Click += (s, e) =>
                 {
                     string name = Prompt.Ask(main, "Album baru", "Nama album:");
@@ -767,12 +775,12 @@ namespace DocumentSlider
             }
             else
             {
-                var rem = new MenuItem { Header = "Keluarkan dari album" };
+                var rem = new MenuItem { Header = "Keluarkan dari album", Icon = Icons.Make(Icons.Delete, 14, Theme.Danger) };
                 rem.Click += (s, e) => RemoveSelected();
                 menu.Items.Add(rem);
             }
 
-            var show = new MenuItem { Header = "Tampilkan di Explorer" };
+            var show = new MenuItem { Header = "Tampilkan di Explorer", Icon = Icons.Make(Icons.External, 14, Theme.Blue) };
             show.Click += (s, e) =>
             {
                 try { Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + sel[0].Item.Path + "\"") { UseShellExecute = true }); }

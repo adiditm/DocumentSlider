@@ -34,11 +34,18 @@ public final class AlbumStore {
         return inst;
     }
 
+    private final Context ctx;
     private final File file;
     private final List<Album> albums = new ArrayList<>();
 
     private AlbumStore(Context c) {
-        file = new File(c.getFilesDir(), "albums.json");
+        ctx = c.getApplicationContext();
+        file = new File(ctx.getFilesDir(), "albums.json");
+        load();
+    }
+
+    public synchronized void reload() {
+        albums.clear();
         load();
     }
 
@@ -95,15 +102,17 @@ public final class AlbumStore {
             }
             JSONObject root = new JSONObject();
             root.put("albums", arr);
+            String payload = root.toString();
             File tmp = new File(file.getParentFile(), "albums.json.tmp");
             FileOutputStream out = new FileOutputStream(tmp);
-            out.write(root.toString().getBytes("UTF-8"));
+            out.write(payload.getBytes("UTF-8"));
             out.getFD().sync();
             out.close();
             if (!tmp.renameTo(file)) {
                 file.delete();
                 tmp.renameTo(file);
             }
+            AppBackup.syncAlbumsAsync(ctx, payload);
         } catch (Exception ignored) {
         }
     }

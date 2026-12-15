@@ -14,6 +14,7 @@ import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.Spinner;
@@ -86,9 +87,8 @@ public class PickerActivity extends BaseActivity implements MediaAdapter.Listene
         scopeRow.setOrientation(LinearLayout.HORIZONTAL);
         scopeRow.setGravity(Gravity.CENTER_VERTICAL);
         scopeRow.setBackgroundColor(Color.WHITE);
-        scopeRow.setPadding(dp(8), dp(2), dp(8), dp(2));
-        Button pick = new Button(this);
-        pick.setText("📁 Pilih folder…");
+        scopeRow.setPadding(dp(10), dp(6), dp(10), dp(4));
+        Button pick = UiStyle.styledBtn(this, "Pilih folder…", R.drawable.ic_folder, UiStyle.AMBER_SOFT, UiStyle.AMBER_DARK, 0);
         pick.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -100,14 +100,13 @@ public class PickerActivity extends BaseActivity implements MediaAdapter.Listene
         scopeRow.addView(pick, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         scopeLabel = new TextView(this);
-        scopeLabel.setTextSize(13);
-        scopeLabel.setTextColor(Color.DKGRAY);
-        scopeLabel.setPadding(dp(10), 0, dp(10), 0);
+        scopeLabel.setTextSize(12.5f);
+        scopeLabel.setTextColor(0xFF475569);
+        scopeLabel.setPadding(dp(10), 0, dp(8), 0);
         scopeLabel.setMaxLines(2);
         scopeLabel.setEllipsize(android.text.TextUtils.TruncateAt.START);
         scopeRow.addView(scopeLabel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        scopeClear = new Button(this);
-        scopeClear.setText("✕ Semua folder");
+        scopeClear = UiStyle.styledBtn(this, "Semua", R.drawable.ic_clear_all, UiStyle.NEUTRAL_SOFT, UiStyle.NEUTRAL_FG, 0);
         scopeClear.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -120,6 +119,7 @@ public class PickerActivity extends BaseActivity implements MediaAdapter.Listene
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
         spinner = new Spinner(this);
+        spinner.setBackgroundColor(Color.WHITE);
         spinner.setPadding(dp(8), dp(4), dp(8), dp(4));
         root.addView(spinner, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -132,6 +132,58 @@ public class PickerActivity extends BaseActivity implements MediaAdapter.Listene
         });
         root.addView(filterBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        HorizontalScrollView actScroll = new HorizontalScrollView(this);
+        actScroll.setHorizontalScrollBarEnabled(false);
+        actScroll.setBackgroundColor(Color.WHITE);
+        LinearLayout actRow = new LinearLayout(this);
+        actRow.setOrientation(LinearLayout.HORIZONTAL);
+        actRow.setPadding(dp(10), dp(2), dp(10), dp(8));
+
+        Button selAllBtn = UiStyle.styledBtn(this, "Pilih semua", R.drawable.ic_select_all, UiStyle.BLUE_SOFT, UiStyle.BLUE, 0);
+        selAllBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                selectAllShown();
+            }
+        });
+        actRow.addView(selAllBtn, pillLp());
+
+        Button clearBtn = UiStyle.styledBtn(this, "Kosongkan", R.drawable.ic_clear_all, UiStyle.DANGER_SOFT, UiStyle.DANGER, 0);
+        clearBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                clearSelection();
+            }
+        });
+        actRow.addView(clearBtn, pillLp());
+
+        Button rescanBtn = UiStyle.styledBtn(this, "Pindai ulang", R.drawable.ic_refresh, UiStyle.NEUTRAL_SOFT, UiStyle.NEUTRAL_FG, 0);
+        rescanBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                rescanStorage();
+            }
+        });
+        actRow.addView(rescanBtn, pillLp());
+
+        if (openMode) {
+            Button sysBtn = UiStyle.styledBtn(this, "Pemilih sistem", R.drawable.ic_open, UiStyle.PURPLE_SOFT, UiStyle.PURPLE, 0);
+            sysBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    openSystemPicker();
+                }
+            });
+            actRow.addView(sysBtn, pillLp());
+        }
+        actScroll.addView(actRow);
+        root.addView(actScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        View div = new View(this);
+        div.setBackgroundColor(UiStyle.BORDER_LIGHT);
+        root.addView(div, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1))));
 
         FrameLayout mid = new FrameLayout(this);
         RecyclerView rv = new RecyclerView(this);
@@ -154,15 +206,20 @@ public class PickerActivity extends BaseActivity implements MediaAdapter.Listene
         mid.addView(progress, plp);
         root.addView(mid, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        addBtn = new Button(this);
+        addBtn = UiStyle.styledBtn(this, "Pilih gambar / PDF / dokumen", R.drawable.ic_file_search,
+                openMode ? UiStyle.EMERALD : UiStyle.PRIMARY, Color.WHITE, 0);
+        addBtn.setGravity(Gravity.CENTER);
+        addBtn.setPadding(dp(16), dp(12), dp(16), dp(12));
         addBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 commit();
             }
         });
-        root.addView(addBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams abLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        abLp.setMargins(dp(10), dp(8), dp(10), dp(10));
+        root.addView(addBtn, abLp);
         setContentView(root);
         updateScopeRow();
         updateButton();
@@ -184,6 +241,48 @@ public class PickerActivity extends BaseActivity implements MediaAdapter.Listene
                 scan(false);
             }
         });
+    }
+
+    private LinearLayout.LayoutParams pillLp() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = dp(8);
+        return lp;
+    }
+
+    private void selectAllShown() {
+        for (MediaItem m : shown) adapter.selected.add(m.uri);
+        adapter.notifyDataSetChanged();
+        updateButton();
+    }
+
+    private void clearSelection() {
+        adapter.selected.clear();
+        adapter.notifyDataSetChanged();
+        updateButton();
+    }
+
+    private void rescanStorage() {
+        withStorage(new Runnable() {
+            @Override
+            public void run() {
+                scan(true);
+            }
+        });
+    }
+
+    private void openSystemPicker() {
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+        i.setType("*/*");
+        i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "application/pdf", "application/msword",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
+        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        try {
+            startActivityForResult(Intent.createChooser(i, "Pilih gambar / PDF / dokumen"), REQ_SYSTEM_PICK);
+        } catch (Exception e) {
+            Toast.makeText(this, "Tidak ada aplikasi pemilih file", Toast.LENGTH_LONG).show();
+        }
     }
 
     private void setScope(File f) {
@@ -266,8 +365,15 @@ public class PickerActivity extends BaseActivity implements MediaAdapter.Listene
     private void updateButton() {
         int n = adapter.selected.size();
         addBtn.setEnabled(n > 0);
-        if (n == 0) addBtn.setText("Pilih gambar / PDF / dokumen");
-        else addBtn.setText(openMode ? "Buka " + n + " item" : "Tambahkan " + n + " item ke album");
+        int fg = n > 0 ? Color.WHITE : UiStyle.NEUTRAL_FG;
+        addBtn.setTextColor(fg);
+        if (n == 0) {
+            UiStyle.setBtnContent(this, addBtn, "Pilih gambar / PDF / dokumen", R.drawable.ic_file_search, fg, 18);
+        } else {
+            UiStyle.setBtnContent(this, addBtn,
+                    openMode ? "Buka " + n + " item" : "Tambahkan " + n + " item ke album",
+                    openMode ? R.drawable.ic_open : R.drawable.ic_add, fg, 18);
+        }
     }
 
     private List<MediaItem> chosen() {
@@ -338,10 +444,20 @@ public class PickerActivity extends BaseActivity implements MediaAdapter.Listene
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
-        menu.add(0, 1, 0, "Pilih semua yang tampil").setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
-        menu.add(0, 2, 1, "Kosongkan pilihan").setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
-        menu.add(0, 3, 2, "Pindai ulang penyimpanan").setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
-        if (openMode) menu.add(0, 4, 3, "Pemilih file sistem…").setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+        menu.add(0, 1, 0, "Pilih semua yang tampil")
+                .setIcon(UiStyle.tintedIcon(this, R.drawable.ic_select_all, Color.WHITE, 22))
+                .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
+        menu.add(0, 2, 1, "Kosongkan pilihan")
+                .setIcon(UiStyle.tintedIcon(this, R.drawable.ic_clear_all, UiStyle.DANGER, 20))
+                .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+        menu.add(0, 3, 2, "Pindai ulang penyimpanan")
+                .setIcon(UiStyle.tintedIcon(this, R.drawable.ic_refresh, UiStyle.BLUE, 20))
+                .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+        if (openMode) {
+            menu.add(0, 4, 3, "Pemilih file sistem…")
+                    .setIcon(UiStyle.tintedIcon(this, R.drawable.ic_open, UiStyle.PURPLE, 20))
+                    .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+        }
         return true;
     }
 
@@ -349,37 +465,17 @@ public class PickerActivity extends BaseActivity implements MediaAdapter.Listene
     public boolean onOptionsItemSelected(MenuItem mi) {
         switch (mi.getItemId()) {
             case 1:
-                for (MediaItem m : shown) adapter.selected.add(m.uri);
-                adapter.notifyDataSetChanged();
-                updateButton();
+                selectAllShown();
                 return true;
             case 2:
-                adapter.selected.clear();
-                adapter.notifyDataSetChanged();
-                updateButton();
+                clearSelection();
                 return true;
             case 3:
-                withStorage(new Runnable() {
-                    @Override
-                    public void run() {
-                        scan(true);
-                    }
-                });
+                rescanStorage();
                 return true;
-            case 4: {
-                Intent i = new Intent(Intent.ACTION_GET_CONTENT);
-                i.setType("*/*");
-                i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "application/pdf", "application/msword",
-                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
-                i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-                i.addCategory(Intent.CATEGORY_OPENABLE);
-                try {
-                    startActivityForResult(Intent.createChooser(i, "Pilih gambar / PDF / dokumen"), REQ_SYSTEM_PICK);
-                } catch (Exception e) {
-                    Toast.makeText(this, "Tidak ada aplikasi pemilih file", Toast.LENGTH_LONG).show();
-                }
+            case 4:
+                openSystemPicker();
                 return true;
-            }
             default:
                 return super.onOptionsItemSelected(mi);
         }

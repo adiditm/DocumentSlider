@@ -140,13 +140,16 @@ namespace DocumentSlider
             hexRow.Children.Add(new TextBlock { Text = "Hex:", Width = 64, VerticalAlignment = VerticalAlignment.Center });
             hexRow.Children.Add(hexBox);
 
-            var ok = new Button { Content = "Pakai", Width = 84, IsDefault = true, Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(6, 4, 6, 4) };
-            var cancel = new Button { Content = "Batal", Width = 84, IsCancel = true, Padding = new Thickness(6, 4, 6, 4) };
-            ok.Click += (s, e) =>
+            var ok = Theme.IconBtn(Icons.Check, "Pakai", Theme.BtnPrimary, () =>
             {
                 result = Color.FromRgb((byte)Math.Round(sR.Value), (byte)Math.Round(sG.Value), (byte)Math.Round(sB.Value));
                 win.DialogResult = true;
-            };
+            });
+            ok.IsDefault = true;
+            ok.MinWidth = 92;
+            var cancel = Theme.IconBtn(Icons.Close, "Batal", Theme.BtnSoftNeutral, () => { win.DialogResult = false; });
+            cancel.IsCancel = true;
+            cancel.MinWidth = 92;
             var btns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
             btns.Children.Add(ok);
             btns.Children.Add(cancel);

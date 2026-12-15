@@ -9,8 +9,10 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -57,6 +59,7 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
     private ProgressBar progress;
     private ActionMode actionMode;
     private ItemTouchHelper touchHelper;
+    private Button reorderBtn, sortBtn;
     private int loadToken;
 
     @Override
@@ -95,12 +98,14 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
         plp.gravity = android.view.Gravity.CENTER;
         root.addView(progress, plp);
 
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+
         if (albumMode) {
-            setContentView(root);
+            wrap.addView(buildAlbumQuickBar(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
         } else {
-            // folder browsing: type filter (Gambar / PDF / Dokumen) above the grid
-            LinearLayout wrap = new LinearLayout(this);
-            wrap.setOrientation(LinearLayout.VERTICAL);
+            // folder browsing: type filter (Gambar / PDF / Dokumen) + quick actions above the grid
             filterBar = new FilterBar(this, new FilterBar.OnChange() {
                 @Override
                 public void onFilterChanged(int mask) {
@@ -109,12 +114,111 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
             });
             wrap.addView(filterBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT));
-            wrap.addView(root, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-            setContentView(wrap);
+            wrap.addView(buildFolderQuickBar(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
         }
+        View div = new View(this);
+        div.setBackgroundColor(UiStyle.BORDER_LIGHT);
+        wrap.addView(div, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1))));
+        wrap.addView(root, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        setContentView(wrap);
 
         if (albumMode) setupDrag();
         updateTitle();
+    }
+
+    private View buildAlbumQuickBar() {
+        HorizontalScrollView hsv = new HorizontalScrollView(this);
+        hsv.setHorizontalScrollBarEnabled(false);
+        hsv.setBackgroundColor(Color.WHITE);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(dp(10), dp(8), dp(10), dp(8));
+
+        Button addBtn = UiStyle.styledBtn(this, "Tambah media", R.drawable.ic_add, UiStyle.PRIMARY, Color.WHITE, 0);
+        addBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openAddMedia();
+            }
+        });
+        row.addView(addBtn, pillLp());
+
+        reorderBtn = UiStyle.styledBtn(this, "Atur urutan", R.drawable.ic_reorder, UiStyle.AMBER_SOFT, UiStyle.AMBER_DARK, 0);
+        reorderBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                toggleReorderMode();
+            }
+        });
+        row.addView(reorderBtn, pillLp());
+
+        Button renameBtn = UiStyle.styledBtn(this, "Ganti nama", R.drawable.ic_edit, UiStyle.BLUE_SOFT, UiStyle.BLUE, 0);
+        renameBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                renameAlbum();
+            }
+        });
+        row.addView(renameBtn, pillLp());
+
+        Button delBtn = UiStyle.styledBtn(this, "Hapus album", R.drawable.ic_delete, UiStyle.DANGER_SOFT, UiStyle.DANGER, 0);
+        delBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                deleteAlbum();
+            }
+        });
+        row.addView(delBtn, pillLp());
+
+        hsv.addView(row);
+        return hsv;
+    }
+
+    private View buildFolderQuickBar() {
+        HorizontalScrollView hsv = new HorizontalScrollView(this);
+        hsv.setHorizontalScrollBarEnabled(false);
+        hsv.setBackgroundColor(Color.WHITE);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(dp(10), dp(2), dp(10), dp(8));
+
+        sortBtn = UiStyle.styledBtn(this, "Urutan A–Z", R.drawable.ic_sort, UiStyle.BLUE_SOFT, UiStyle.BLUE, 0);
+        sortBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                toggleSort();
+            }
+        });
+        row.addView(sortBtn, pillLp());
+
+        Button selBtn = UiStyle.styledBtn(this, "Pilih", R.drawable.ic_select_all, UiStyle.TEAL_SOFT, UiStyle.PRIMARY, 0);
+        selBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (!adapter.selectMode) startSelection();
+            }
+        });
+        row.addView(selBtn, pillLp());
+
+        Button toAlbumBtn = UiStyle.styledBtn(this, "Semua ke album", R.drawable.ic_album, UiStyle.PURPLE_SOFT, UiStyle.PURPLE, 0);
+        toAlbumBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                addAllToAlbum();
+            }
+        });
+        row.addView(toAlbumBtn, pillLp());
+
+        hsv.addView(row);
+        return hsv;
+    }
+
+    private LinearLayout.LayoutParams pillLp() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = dp(8);
+        return lp;
     }
 
     @Override
@@ -233,8 +337,13 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
         actionMode = startSupportActionMode(new ActionMode.Callback() {
             @Override
             public boolean onCreateActionMode(ActionMode m, Menu menu) {
-                menu.add(0, 1, 0, albumMode ? "Keluarkan" : "Ke album").setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
-                menu.add(0, 2, 1, "Pilih semua").setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
+                menu.add(0, 1, 0, albumMode ? "Keluarkan" : "Ke album")
+                        .setIcon(UiStyle.tintedIcon(MediaGridActivity.this,
+                                albumMode ? R.drawable.ic_delete : R.drawable.ic_album, Color.WHITE, 22))
+                        .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+                menu.add(0, 2, 1, "Pilih semua")
+                        .setIcon(UiStyle.tintedIcon(MediaGridActivity.this, R.drawable.ic_select_all, Color.WHITE, 22))
+                        .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
                 return true;
             }
 
@@ -403,13 +512,25 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         if (albumMode) {
-            menu.add(0, 10, 0, "Tambah media").setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
-            menu.add(0, 11, 1, "Atur urutan").setCheckable(true).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
-            menu.add(0, 12, 2, "Ganti nama").setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
-            menu.add(0, 13, 3, "Hapus album").setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+            menu.add(0, 10, 0, "Tambah media")
+                    .setIcon(UiStyle.tintedIcon(this, R.drawable.ic_add, Color.WHITE, 22))
+                    .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
+            menu.add(0, 11, 1, "Atur urutan")
+                    .setIcon(UiStyle.tintedIcon(this, R.drawable.ic_reorder, Color.WHITE, 22))
+                    .setCheckable(true).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
+            menu.add(0, 12, 2, "Ganti nama")
+                    .setIcon(UiStyle.tintedIcon(this, R.drawable.ic_edit, UiStyle.BLUE, 20))
+                    .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+            menu.add(0, 13, 3, "Hapus album")
+                    .setIcon(UiStyle.tintedIcon(this, R.drawable.ic_delete, UiStyle.DANGER, 20))
+                    .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
         } else {
-            menu.add(0, 20, 0, "Urutan A–Z / Z–A").setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
-            menu.add(0, 21, 1, "Tambah semua ke album").setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+            menu.add(0, 20, 0, "Urutan A–Z / Z–A")
+                    .setIcon(UiStyle.tintedIcon(this, R.drawable.ic_sort, Color.WHITE, 22))
+                    .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
+            menu.add(0, 21, 1, "Tambah semua ke album")
+                    .setIcon(UiStyle.tintedIcon(this, R.drawable.ic_album, UiStyle.PURPLE, 20))
+                    .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
         }
         return true;
     }
@@ -421,56 +542,93 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
         return super.onPrepareOptionsMenu(menu);
     }
 
+    private void openAddMedia() {
+        Intent i = new Intent(this, PickerActivity.class);
+        i.putExtra(PickerActivity.EXTRA_ALBUM_ID, albumId);
+        startActivity(i);
+    }
+
+    private void toggleReorderMode() {
+        reorderMode = !reorderMode;
+        if (reorderMode) {
+            if (actionMode != null) actionMode.finish();
+            Toast.makeText(this, "Tahan lalu geser item untuk memindah. Ketuk item untuk pilihan pindah.",
+                    Toast.LENGTH_LONG).show();
+        }
+        if (reorderBtn != null) {
+            reorderBtn.setBackground(UiStyle.pillBg(this,
+                    reorderMode ? UiStyle.EMERALD : UiStyle.AMBER_SOFT, 0, 10));
+            reorderBtn.setTextColor(reorderMode ? Color.WHITE : UiStyle.AMBER_DARK);
+            UiStyle.setBtnContent(this, reorderBtn,
+                    reorderMode ? "Selesai urut" : "Atur urutan",
+                    reorderMode ? R.drawable.ic_check : R.drawable.ic_reorder,
+                    reorderMode ? Color.WHITE : UiStyle.AMBER_DARK, 17);
+        }
+        updateTitle();
+        invalidateOptionsMenu();
+    }
+
+    private void renameAlbum() {
+        final AlbumStore.Album a = AlbumStore.get(this).find(albumId);
+        if (a != null) {
+            AlbumUi.askName(this, "Ganti nama album", a.name, new AlbumUi.NameCallback() {
+                @Override
+                public void onName(String name) {
+                    AlbumStore.get(MediaGridActivity.this).rename(albumId, name);
+                    updateTitle();
+                }
+            });
+        }
+    }
+
+    private void deleteAlbum() {
+        new AlertDialog.Builder(this)
+                .setMessage("Hapus album ini? (File asli tidak dihapus)")
+                .setPositiveButton("Hapus", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        AlbumStore.get(MediaGridActivity.this).delete(albumId);
+                        finish();
+                    }
+                })
+                .setNegativeButton("Batal", null)
+                .show();
+    }
+
+    private void toggleSort() {
+        sortDesc = !sortDesc;
+        refilter();
+        if (sortBtn != null) {
+            UiStyle.setBtnContent(this, sortBtn, sortDesc ? "Urutan Z–A" : "Urutan A–Z",
+                    R.drawable.ic_sort, UiStyle.BLUE, 17);
+        }
+        Toast.makeText(this, sortDesc ? "Urut Z–A" : "Urut A–Z", Toast.LENGTH_SHORT).show();
+    }
+
+    private void addAllToAlbum() {
+        if (!items.isEmpty()) AlbumUi.addToAlbum(this, new ArrayList<>(items), null);
+    }
+
     @Override
     public boolean onOptionsItemSelected(MenuItem mi) {
         switch (mi.getItemId()) {
             case 10:
-                Intent i = new Intent(this, PickerActivity.class);
-                i.putExtra(PickerActivity.EXTRA_ALBUM_ID, albumId);
-                startActivity(i);
+                openAddMedia();
                 return true;
             case 11:
-                reorderMode = !reorderMode;
-                if (reorderMode) {
-                    if (actionMode != null) actionMode.finish();
-                    Toast.makeText(this, "Tahan lalu geser item untuk memindah. Ketuk item untuk pilihan pindah.",
-                            Toast.LENGTH_LONG).show();
-                }
-                updateTitle();
-                invalidateOptionsMenu();
+                toggleReorderMode();
                 return true;
             case 12:
-                final AlbumStore.Album a = AlbumStore.get(this).find(albumId);
-                if (a != null) {
-                    AlbumUi.askName(this, "Ganti nama album", a.name, new AlbumUi.NameCallback() {
-                        @Override
-                        public void onName(String name) {
-                            AlbumStore.get(MediaGridActivity.this).rename(albumId, name);
-                            updateTitle();
-                        }
-                    });
-                }
+                renameAlbum();
                 return true;
             case 13:
-                new AlertDialog.Builder(this)
-                        .setMessage("Hapus album ini? (File asli tidak dihapus)")
-                        .setPositiveButton("Hapus", new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface d, int w) {
-                                AlbumStore.get(MediaGridActivity.this).delete(albumId);
-                                finish();
-                            }
-                        })
-                        .setNegativeButton("Batal", null)
-                        .show();
+                deleteAlbum();
                 return true;
             case 20:
-                sortDesc = !sortDesc;
-                refilter();
-                Toast.makeText(this, sortDesc ? "Urut Z–A" : "Urut A–Z", Toast.LENGTH_SHORT).show();
+                toggleSort();
                 return true;
             case 21:
-                if (!items.isEmpty()) AlbumUi.addToAlbum(this, new ArrayList<>(items), null);
+                addAllToAlbum();
                 return true;
             default:
                 return super.onOptionsItemSelected(mi);
@@ -480,9 +638,7 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
     @Override
     public void onBackPressed() {
         if (reorderMode) {
-            reorderMode = false;
-            updateTitle();
-            invalidateOptionsMenu();
+            toggleReorderMode();
             return;
         }
         super.onBackPressed();

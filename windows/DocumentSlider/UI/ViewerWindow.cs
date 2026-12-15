@@ -83,20 +83,20 @@ namespace DocumentSlider
             var root = new DockPanel { LastChildFill = true };
 
             var bar = new DockPanel { LastChildFill = true };
-            prevBtn = Theme.Btn("◀", Theme.OnDark, () => Step(-1), "Sebelumnya (←)");
-            nextBtn = Theme.Btn("▶", Theme.OnDark, () => Step(1), "Berikutnya (→)");
-            var zoomOut = Theme.Btn("－", Theme.OnDark, () => current?.ZoomBy(1 / 1.25), "Perkecil (-)");
-            var zoomIn = Theme.Btn("＋", Theme.OnDark, () => current?.ZoomBy(1.25), "Perbesar (+)");
-            var fit = Theme.Btn("Pas", Theme.OnDark, () => current?.ZoomReset(), "Ukuran pas layar (0)");
-            var full = Theme.Btn("⛶", Theme.OnDark, ToggleFullscreen, "Layar penuh (F11)");
-            var close = Theme.Btn("✕", Theme.OnDark, Close, "Tutup (Esc)");
+            prevBtn = Theme.IconBtn(Icons.Prev, null, Theme.OnDark, () => Step(-1), "Sebelumnya (←)", 18);
+            nextBtn = Theme.IconBtn(Icons.Next, null, Theme.OnDark, () => Step(1), "Berikutnya (→)", 18);
+            var zoomOut = Theme.IconBtn(Icons.ZoomOut, null, Theme.OnDark, () => current?.ZoomBy(1 / 1.25), "Perkecil (-)", 17);
+            var zoomIn = Theme.IconBtn(Icons.ZoomIn, null, Theme.OnDark, () => current?.ZoomBy(1.25), "Perbesar (+)", 17);
+            var fit = Theme.IconBtn(Icons.Fit, "Pas", Theme.OnDark, () => current?.ZoomReset(), "Ukuran pas layar (0)", 15);
+            var full = Theme.IconBtn(Icons.Fullscreen, null, Theme.OnDark, ToggleFullscreen, "Layar penuh (F11)", 17);
+            var close = Theme.IconBtn(Icons.Close, null, Theme.OnDark, Close, "Tutup (Esc)", 17);
             foreach (var b in new[] { prevBtn, nextBtn }) { DockPanel.SetDock(b, Dock.Left); bar.Children.Add(b); }
             slide = Settings.Data.PdfSlide;
-            modeBtn = Theme.Btn("", Theme.OnDark, ToggleMode, "PDF: ganti antara scroll per dokumen dan satu slide per halaman (P)");
+            modeBtn = Theme.IconBtn(Icons.PdfMode, "", Theme.OnDark, ToggleMode, "PDF: ganti antara scroll per dokumen dan satu slide per halaman (P)", 15);
             bool anyPdf = items.Exists(m => m.Kind == Kinds.Pdf);
             modeBtn.Visibility = anyPdf ? Visibility.Visible : Visibility.Collapsed;
             UpdateModeButton();
-            annotateBtn = Theme.Btn("✏ Anotasi", Theme.OnDark, () => SetAnnotating(!annotating), "Mode anotasi / pensil (A)");
+            annotateBtn = Theme.IconBtn(Icons.Edit, "Anotasi", Theme.OnDark, () => SetAnnotating(!annotating), "Mode anotasi / pensil (A)", 15);
             foreach (var b in new[] { close, full, fit, zoomIn, zoomOut, modeBtn, annotateBtn }) { DockPanel.SetDock(b, Dock.Right); bar.Children.Add(b); }
             nameText = new TextBlock
             {
@@ -161,7 +161,7 @@ namespace DocumentSlider
 
         void UpdateModeButton()
         {
-            modeBtn.Content = slide ? "PDF: Slide ⇄" : "PDF: Scroll ⇄";
+            Theme.SetIconBtn(modeBtn, Icons.PdfMode, slide ? "PDF: Slide" : "PDF: Scroll", 15);
         }
 
         /// <summary>Header text and prev/next buttons for the current document (and page, in slide mode).</summary>
@@ -394,15 +394,16 @@ namespace DocumentSlider
 
             customDotOut = new Ellipse
             {
-                Width = 14,
-                Height = 14,
+                Width = 13,
+                Height = 13,
                 Fill = new SolidColorBrush(penColor),
                 Stroke = Brushes.White,
                 StrokeThickness = 1,
-                Margin = new Thickness(0, 0, 6, 0),
+                Margin = new Thickness(6, 0, 6, 0),
                 VerticalAlignment = VerticalAlignment.Center
             };
             var customPanel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            customPanel.Children.Add(Icons.Make(Icons.Palette, 15));
             customPanel.Children.Add(customDotOut);
             customPanel.Children.Add(new TextBlock { Text = "Lainnya…", VerticalAlignment = VerticalAlignment.Center });
             var customBtn = new Button { Content = customPanel, Style = Theme.OnDark, ToolTip = "Pilih warna kustom" };
@@ -417,16 +418,28 @@ namespace DocumentSlider
             {
                 Width = 1,
                 Height = 22,
-                Background = new SolidColorBrush(Color.FromRgb(0x55, 0x55, 0x55)),
+                Background = new SolidColorBrush(Color.FromRgb(0x47, 0x55, 0x69)),
                 Margin = new Thickness(8, 0, 8, 0),
                 VerticalAlignment = VerticalAlignment.Center
             });
 
             widthBtns.Clear();
+            double[] dotSizes = { 5, 8, 12 };
             for (int i = 0; i < Widths.Length; i++)
             {
                 double w = Widths[i];
-                var wb = Theme.Btn(WidthLabels[i], Theme.OnDark, () => SetPenWidth(w), "Ketebalan garis");
+                var wp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                wp.Children.Add(new Ellipse
+                {
+                    Width = dotSizes[i],
+                    Height = dotSizes[i],
+                    Fill = Brushes.White,
+                    Margin = new Thickness(0, 0, 6, 0),
+                    VerticalAlignment = VerticalAlignment.Center
+                });
+                wp.Children.Add(new TextBlock { Text = WidthLabels[i], VerticalAlignment = VerticalAlignment.Center });
+                var wb = new Button { Content = wp, Style = Theme.OnDark, ToolTip = "Ketebalan garis" };
+                wb.Click += (s, e) => SetPenWidth(w);
                 widthBtns.Add((wb, w));
                 left.Children.Add(wb);
             }
@@ -434,10 +447,9 @@ namespace DocumentSlider
             bar.Children.Add(left);
 
             var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            var undoBtn = Theme.Btn("↩ Undo", Theme.OnDark, () => current?.UndoAnnotation(), "Batalkan coretan terakhir (Ctrl+Z)");
-            var clearBtn = Theme.Btn("🗑 Hapus", Theme.OnDark, ClearCurrentAnnotations, "Hapus semua coretan di halaman/dokumen ini");
-            var doneBtn = Theme.Btn("✓ Selesai", Theme.OnDark, () => SetAnnotating(false), "Keluar mode anotasi (Esc)");
-            doneBtn.Background = Theme.Primary;
+            var undoBtn = Theme.IconBtn(Icons.Undo, "Undo", Theme.OnDark, () => current?.UndoAnnotation(), "Batalkan coretan terakhir (Ctrl+Z)", 15);
+            var clearBtn = Theme.IconBtn(Icons.Delete, "Hapus", Theme.OnDarkDanger, ClearCurrentAnnotations, "Hapus semua coretan di halaman/dokumen ini", 15);
+            var doneBtn = Theme.IconBtn(Icons.Check, "Selesai", Theme.OnDarkPrimary, () => SetAnnotating(false), "Keluar mode anotasi (Esc)", 15);
             right.Children.Add(undoBtn);
             right.Children.Add(clearBtn);
             right.Children.Add(doneBtn);
@@ -446,10 +458,10 @@ namespace DocumentSlider
 
             return new Border
             {
-                Background = new SolidColorBrush(Color.FromRgb(0x2C, 0x2C, 0x2C)),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(0x40, 0x40, 0x40)),
+                Background = Theme.DarkSubBar,
+                BorderBrush = new SolidColorBrush(Color.FromRgb(0x38, 0x44, 0x52)),
                 BorderThickness = new Thickness(0, 1, 0, 0),
-                Height = 42,
+                Height = 44,
                 Child = bar
             };
         }
@@ -458,8 +470,8 @@ namespace DocumentSlider
         {
             annotating = on;
             annBar.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-            annotateBtn.Background = on ? Theme.Primary : Brushes.Transparent;
-            annotateBtn.Content = on ? "✏ Anotasi (Aktif)" : "✏ Anotasi";
+            annotateBtn.Style = on ? Theme.OnDarkPrimary : Theme.OnDark;
+            Theme.SetIconBtn(annotateBtn, Icons.Edit, on ? "Anotasi (Aktif)" : "Anotasi", 15);
             current?.SetAnnotationMode(on, penColor, penWidth);
             RefreshAnnotationBar();
         }
@@ -493,7 +505,7 @@ namespace DocumentSlider
             foreach (var (btn, w) in widthBtns)
             {
                 bool sel = Math.Abs(w - penWidth) < 0.0005;
-                btn.Background = sel ? Theme.Primary : Brushes.Transparent;
+                btn.Style = sel ? Theme.OnDarkPrimary : Theme.OnDark;
             }
         }
 

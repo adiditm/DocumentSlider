@@ -21,48 +21,84 @@ namespace DocumentSlider
             Background = Theme.Surface;
 
             var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-            var col = new StackPanel { Margin = new Thickness(32, 28, 32, 28), MaxWidth = 760, HorizontalAlignment = HorizontalAlignment.Center };
+            var col = new StackPanel { Margin = new Thickness(32, 24, 32, 28), MaxWidth = 760, HorizontalAlignment = HorizontalAlignment.Center };
 
-            col.Children.Add(new TextBlock
+            var hero = new Border
+            {
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(24, 20, 24, 20),
+                Margin = new Thickness(0, 0, 0, 20),
+                Background = new LinearGradientBrush(
+                    Color.FromRgb(0x00, 0x79, 0x6B),
+                    Color.FromRgb(0x15, 0x5E, 0x75),
+                    new Point(0, 0), new Point(1, 1))
+            };
+            var heroStack = new StackPanel();
+            heroStack.Children.Add(new TextBlock
             {
                 Text = "Document Slider",
-                FontSize = 32,
+                FontSize = 30,
                 FontWeight = FontWeights.Bold,
-                Foreground = Theme.PrimaryDark
+                Foreground = Brushes.White
             });
-            col.Children.Add(new TextBlock
+            heroStack.Children.Add(new TextBlock
             {
-                Text = "Lihat gambar, PDF, dan dokumen Word; geser kiri-kanan antar file; dan susun album sendiri.",
-                Foreground = Brushes.DimGray,
+                Text = "Lihat gambar, PDF, dan dokumen Word; beri anotasi pensil; geser kiri-kanan; dan susun album sendiri.",
+                Foreground = new SolidColorBrush(Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF)),
                 FontSize = 14,
-                Margin = new Thickness(0, 4, 0, 22),
+                Margin = new Thickness(0, 5, 0, 0),
                 TextWrapping = TextWrapping.Wrap
             });
+            hero.Child = heroStack;
+            col.Children.Add(hero);
 
-            col.Children.Add(Card("Buka Folder", "Tampilkan seluruh isi satu folder sebagai thumbnail (urut nama).", main.PickAndOpenFolder));
-            col.Children.Add(Card("Buka File", "Cari & pilih satu atau beberapa gambar / PDF / dokumen Word (bisa dipersempit per folder dan jenis file).",
+            col.Children.Add(Card(Icons.Folder, Theme.AmberSoft, Theme.Amber, "Buka Folder",
+                "Tampilkan seluruh isi satu folder sebagai thumbnail (urut nama).", main.PickAndOpenFolder));
+            col.Children.Add(Card(Icons.FileSearch, Theme.BlueSoft, Theme.Blue, "Buka File",
+                "Cari & pilih satu atau beberapa gambar / PDF / dokumen Word (bisa dipersempit per folder dan jenis file).",
                 main.OpenFilePicker));
-            col.Children.Add(Card("Album", "Kumpulkan gambar, PDF & dokumen dari berbagai folder, atur urutannya sendiri.", main.OpenAlbumList));
+            col.Children.Add(Card(Icons.Album, Theme.PurpleSoft, Theme.Purple, "Album",
+                "Kumpulkan gambar, PDF & dokumen dari berbagai folder, atur urutannya sendiri.", main.OpenAlbumList));
 
-            col.Children.Add(new TextBlock
+            var recentHdr = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 12, 0, 8) };
+            recentHdr.Children.Add(Icons.Make(Icons.FolderOpen, 16, Theme.Primary));
+            recentHdr.Children.Add(new TextBlock
             {
                 Text = "Folder terakhir",
                 FontSize = 15,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = Theme.Primary,
-                Margin = new Thickness(2, 14, 0, 6)
+                Foreground = Theme.PrimaryDark,
+                Margin = new Thickness(7, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
             });
+            col.Children.Add(recentHdr);
             col.Children.Add(recentPanel);
 
-            col.Children.Add(new TextBlock
+            var tipsBox = new Border
             {
-                Text = "Tips: di viewer gunakan ← → untuk pindah file, F11 layar penuh, Esc keluar, roda mouse untuk zoom / gulir, "
-                       + "dua kali klik untuk memperbesar. Bisa juga dibuka dari Explorer: klik kanan file → Buka dengan → DocumentSlider.exe.",
-                Foreground = Brushes.Gray,
-                FontSize = 12,
-                Margin = new Thickness(2, 24, 0, 0),
+                Background = Theme.BlueSoft,
+                BorderBrush = new SolidColorBrush(Color.FromRgb(0xC5, 0xDC, 0xFA)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(14, 10, 14, 10),
+                Margin = new Thickness(0, 20, 0, 0)
+            };
+            var tipsRow = new DockPanel { LastChildFill = true };
+            var tipIcon = Icons.Make(Icons.Info, 18, Theme.Blue);
+            tipIcon.Margin = new Thickness(0, 2, 10, 0);
+            tipIcon.VerticalAlignment = VerticalAlignment.Top;
+            DockPanel.SetDock(tipIcon, Dock.Left);
+            tipsRow.Children.Add(tipIcon);
+            tipsRow.Children.Add(new TextBlock
+            {
+                Text = "Tips: di viewer gunakan ← → untuk pindah file, A untuk mode anotasi (Ctrl+Z Undo), P untuk mode PDF, F11 layar penuh, Esc keluar, roda mouse untuk zoom / gulir. "
+                       + "Bisa juga dibuka dari Explorer: klik kanan file → Buka dengan → DocumentSlider.exe.",
+                Foreground = new SolidColorBrush(Color.FromRgb(0x1E, 0x3A, 0x5F)),
+                FontSize = 12.5,
                 TextWrapping = TextWrapping.Wrap
             });
+            tipsBox.Child = tipsRow;
+            col.Children.Add(tipsBox);
 
             scroll.Content = col;
             Content = scroll;
@@ -77,15 +113,11 @@ namespace DocumentSlider
             {
                 if (!Directory.Exists(f)) continue;
                 string dir = f;
-                var b = new Button
-                {
-                    Content = dir,
-                    Style = Theme.OnLight,
-                    HorizontalContentAlignment = HorizontalAlignment.Left,
-                    HorizontalAlignment = HorizontalAlignment.Stretch,
-                    Padding = new Thickness(8, 5, 8, 5)
-                };
-                b.Click += (s, e) => main.OpenFolder(dir);
+                var b = Theme.IconBtn(Icons.FolderOpen, dir, Theme.BtnSoftNeutral, () => main.OpenFolder(dir), dir, 14);
+                b.HorizontalContentAlignment = HorizontalAlignment.Left;
+                b.HorizontalAlignment = HorizontalAlignment.Stretch;
+                b.Padding = new Thickness(10, 7, 10, 7);
+                b.Margin = new Thickness(0, 0, 0, 5);
                 recentPanel.Children.Add(b);
                 if (++n >= 6) break;
             }
@@ -93,32 +125,45 @@ namespace DocumentSlider
                 recentPanel.Children.Add(new TextBlock { Text = "(belum ada)", Foreground = Brushes.Gray, Margin = new Thickness(8, 0, 0, 0) });
         }
 
-        static Border Card(string title, string desc, Action click)
+        static Border Card(Geometry icon, Brush badgeBg, Brush accentFg, string title, string desc, Action click)
         {
-            var inner = new StackPanel();
-            inner.Children.Add(new TextBlock { Text = title, FontSize = 20, FontWeight = FontWeights.Bold, Foreground = Theme.Primary });
+            var row = new DockPanel { LastChildFill = true };
+            var badge = Theme.IconBadge(icon, badgeBg, accentFg, 48, 24);
+            badge.Margin = new Thickness(0, 0, 16, 0);
+            DockPanel.SetDock(badge, Dock.Left);
+            row.Children.Add(badge);
+
+            var chev = Icons.Make(Icons.ChevronRight, 20, new SolidColorBrush(Color.FromRgb(0x94, 0xA3, 0xB8)));
+            chev.Margin = new Thickness(12, 0, 0, 0);
+            DockPanel.SetDock(chev, Dock.Right);
+            row.Children.Add(chev);
+
+            var inner = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            inner.Children.Add(new TextBlock { Text = title, FontSize = 19, FontWeight = FontWeights.Bold, Foreground = accentFg });
             inner.Children.Add(new TextBlock
             {
                 Text = desc,
-                FontSize = 14,
-                Foreground = Brushes.DimGray,
-                Margin = new Thickness(0, 4, 0, 0),
+                FontSize = 13.5,
+                Foreground = new SolidColorBrush(Color.FromRgb(0x47, 0x55, 0x69)),
+                Margin = new Thickness(0, 3, 0, 0),
                 TextWrapping = TextWrapping.Wrap
             });
+            row.Children.Add(inner);
+
             var b = new Border
             {
                 Background = Brushes.White,
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(20),
-                Margin = new Thickness(0, 0, 0, 14),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(18, 16, 18, 16),
+                Margin = new Thickness(0, 0, 0, 12),
                 Cursor = Cursors.Hand,
-                BorderBrush = new SolidColorBrush(Color.FromRgb(0xDD, 0xDD, 0xDD)),
+                BorderBrush = Theme.BorderLight,
                 BorderThickness = new Thickness(1),
-                Child = inner,
+                Child = row,
                 Focusable = true
             };
-            b.MouseEnter += (s, e) => b.BorderBrush = Theme.Primary;
-            b.MouseLeave += (s, e) => b.BorderBrush = new SolidColorBrush(Color.FromRgb(0xDD, 0xDD, 0xDD));
+            b.MouseEnter += (s, e) => { b.BorderBrush = accentFg; b.Background = new SolidColorBrush(Color.FromRgb(0xFC, 0xFD, 0xFF)); };
+            b.MouseLeave += (s, e) => { b.BorderBrush = Theme.BorderLight; b.Background = Brushes.White; };
             b.MouseLeftButtonUp += (s, e) => click();
             b.KeyDown += (s, e) => { if (e.Key == Key.Enter || e.Key == Key.Space) click(); };
             return b;

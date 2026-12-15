@@ -58,12 +58,18 @@ public final class AnnotationStore {
         return inst;
     }
 
+    private final Context ctx;
     private final File dir;
     private final Map<String, Map<Integer, List<Stroke>>> cache = new HashMap<>();
     private final ExecutorService saveExec = Executors.newSingleThreadExecutor();
 
     private AnnotationStore(Context c) {
-        dir = new File(c.getFilesDir(), "annotations");
+        ctx = c.getApplicationContext();
+        dir = new File(ctx.getFilesDir(), "annotations");
+    }
+
+    public synchronized void reload() {
+        cache.clear();
     }
 
     public synchronized List<Stroke> getStrokes(String docKey, int page) {
@@ -177,6 +183,7 @@ public final class AnnotationStore {
                     }
                 }
             });
+            AppBackup.syncAnnotationFileAsync(ctx, target.getName(), null);
             return;
         }
         final String payload;
@@ -211,6 +218,7 @@ public final class AnnotationStore {
                 }
             }
         });
+        AppBackup.syncAnnotationFileAsync(ctx, target.getName(), payload);
     }
 
     public static JSONArray toJsonArray(List<Stroke> strokes) {

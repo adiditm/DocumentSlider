@@ -9,21 +9,32 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
-/** Handles the runtime storage permission (Android 6+; on 5.x it is granted at install). */
+/** Handles runtime storage permissions and triggers automatic restore/sync of albums, settings, and annotations. */
 public abstract class BaseActivity extends AppCompatActivity {
     private static final int REQ_STORAGE = 42;
+    private static boolean askedWrite;
     private Runnable pendingGranted;
 
     protected void withStorage(Runnable onGranted) {
-        if (Build.VERSION.SDK_INT < 23
-                || ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE)
-                == PackageManager.PERMISSION_GRANTED) {
+        if (Build.VERSION.SDK_INT < 23) {
+            AppBackup.restoreOrInit(this);
+            onGranted.run();
+            return;
+        }
+        boolean hasRead = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE)
+                == PackageManager.PERMISSION_GRANTED;
+        boolean hasWrite = ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                == PackageManager.PERMISSION_GRANTED;
+        if (hasRead && (hasWrite || askedWrite)) {
+            AppBackup.restoreOrInit(this);
             onGranted.run();
             return;
         }
         pendingGranted = onGranted;
+        askedWrite = true;
         ActivityCompat.requestPermissions(this,
-                new String[]{Manifest.permission.READ_EXTERNAL_STORAGE}, REQ_STORAGE);
+                new String[]{Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE},
+                REQ_STORAGE);
     }
 
     @Override
@@ -32,7 +43,11 @@ public abstract class BaseActivity extends AppCompatActivity {
         if (code != REQ_STORAGE) return;
         Runnable r = pendingGranted;
         pendingGranted = null;
-        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+        boolean hasRead = Build.VERSION.SDK_INT < 23
+                || ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE)
+                == PackageManager.PERMISSION_GRANTED;
+        if (hasRead) {
+            AppBackup.restoreOrInit(this);
             if (r != null) r.run();
         } else {
             Toast.makeText(this, "Izin penyimpanan diperlukan untuk membaca gambar & PDF", Toast.LENGTH_LONG).show();

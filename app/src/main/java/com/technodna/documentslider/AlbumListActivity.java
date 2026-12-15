@@ -3,7 +3,9 @@ package com.technodna.documentslider;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
@@ -30,8 +32,9 @@ public class AlbumListActivity extends BaseActivity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
 
-        Button add = new Button(this);
-        add.setText("+ Album baru");
+        Button add = UiStyle.styledBtn(this, "Album baru", R.drawable.ic_add, UiStyle.PRIMARY, Color.WHITE, 0);
+        add.setGravity(Gravity.CENTER);
+        add.setPadding(dp(16), dp(12), dp(16), dp(12));
         add.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -44,8 +47,10 @@ public class AlbumListActivity extends BaseActivity {
                 });
             }
         });
-        root.addView(add, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        alp.setMargins(dp(12), dp(12), dp(12), dp(6));
+        root.addView(add, alp);
 
         empty = new TextView(this);
         empty.setText("Belum ada album.\nBuat album baru, lalu tambahkan gambar & PDF dari folder mana pun.");
@@ -55,15 +60,49 @@ public class AlbumListActivity extends BaseActivity {
         root.addView(empty);
 
         ListView list = new ListView(this);
-        adapter = new ArrayAdapter<String>(this, android.R.layout.simple_list_item_2, android.R.id.text1, labels) {
+        list.setDivider(null);
+        list.setDividerHeight(0);
+        list.setPadding(dp(12), dp(4), dp(12), dp(12));
+        list.setClipToPadding(false);
+        adapter = new ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, labels) {
             @Override
             public View getView(int pos, View cv, ViewGroup parent) {
-                View v = super.getView(pos, cv, parent);
                 AlbumStore.Album a = albums.get(pos);
-                ((TextView) v.findViewById(android.R.id.text1)).setText(a.name);
-                ((TextView) v.findViewById(android.R.id.text2)).setText(a.items.size() + " item");
-                v.setPadding(dp(16), dp(8), dp(16), dp(8));
-                return v;
+                LinearLayout row = new LinearLayout(AlbumListActivity.this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setBackgroundResource(R.drawable.bg_card);
+                row.setPadding(dp(14), dp(12), dp(14), dp(12));
+
+                View badge = UiStyle.iconBadge(AlbumListActivity.this, R.drawable.ic_album,
+                        UiStyle.PURPLE_SOFT, UiStyle.PURPLE, 42, 22);
+                ((LinearLayout.LayoutParams) badge.getLayoutParams()).rightMargin = dp(12);
+                row.addView(badge);
+
+                TextView nameTv = new TextView(AlbumListActivity.this);
+                nameTv.setText(a.name);
+                nameTv.setTextSize(17);
+                nameTv.setTextColor(0xFF1E293B);
+                nameTv.setTypeface(nameTv.getTypeface(), android.graphics.Typeface.BOLD);
+                row.addView(nameTv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                TextView countTv = new TextView(AlbumListActivity.this);
+                countTv.setText(a.items.size() + " item");
+                countTv.setTextSize(12);
+                countTv.setTextColor(UiStyle.PRIMARY);
+                countTv.setTypeface(countTv.getTypeface(), android.graphics.Typeface.BOLD);
+                countTv.setPadding(dp(10), dp(4), dp(10), dp(4));
+                GradientDrawable pill = new GradientDrawable();
+                pill.setColor(UiStyle.TEAL_SOFT);
+                pill.setCornerRadius(dp(12));
+                countTv.setBackground(pill);
+                row.addView(countTv);
+
+                LinearLayout wrap = new LinearLayout(AlbumListActivity.this);
+                wrap.setPadding(0, dp(4), 0, dp(4));
+                wrap.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT));
+                return wrap;
             }
         };
         list.setAdapter(adapter);

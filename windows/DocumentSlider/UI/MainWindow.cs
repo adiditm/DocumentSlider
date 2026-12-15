@@ -23,6 +23,7 @@ namespace DocumentSlider
         readonly ContentControl host = new ContentControl { IsTabStop = false };
         readonly TextBlock titleText;
         readonly TextBlock toast;
+        readonly Border toastPill;
         readonly Button backBtn;
         readonly Stack<UserControl> stack = new Stack<UserControl>();
         readonly DispatcherTimer toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
@@ -42,8 +43,8 @@ namespace DocumentSlider
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
-            var header = new DockPanel { Background = Theme.Primary, LastChildFill = true, Height = 48 };
-            backBtn = Theme.Btn("←  Kembali", Theme.OnDark, Back, "Kembali (Esc)");
+            var header = new DockPanel { Background = Theme.HeaderGradient, LastChildFill = true, Height = 52 };
+            backBtn = Theme.IconBtn(Icons.Back, "Kembali", Theme.OnDark, Back, "Kembali (Esc)");
             backBtn.VerticalAlignment = VerticalAlignment.Center;
             backBtn.Margin = new Thickness(8, 0, 4, 0);
             DockPanel.SetDock(backBtn, Dock.Left);
@@ -52,21 +53,43 @@ namespace DocumentSlider
             {
                 Foreground = Brushes.White,
                 VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 16, 0),
-                FontSize = 13
+                FontSize = 12.5,
+                FontWeight = FontWeights.SemiBold
             };
-            DockPanel.SetDock(toast, Dock.Right);
-            header.Children.Add(toast);
+            toastPill = new Border
+            {
+                Background = new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)),
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(12, 4, 12, 4),
+                Margin = new Thickness(0, 0, 14, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Visibility = Visibility.Collapsed,
+                Child = toast
+            };
+            DockPanel.SetDock(toastPill, Dock.Right);
+            header.Children.Add(toastPill);
+
+            var titleRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 8, 0) };
+            var titleIcon = new Border
+            {
+                Width = 28,
+                Height = 28,
+                CornerRadius = new CornerRadius(7),
+                Background = new SolidColorBrush(Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF)),
+                Margin = new Thickness(0, 0, 10, 0),
+                Child = Icons.Make(Icons.Album, 16, Brushes.White)
+            };
             titleText = new TextBlock
             {
                 Foreground = Brushes.White,
                 FontSize = 18,
                 FontWeight = FontWeights.SemiBold,
                 VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(8, 0, 8, 0),
                 TextTrimming = TextTrimming.CharacterEllipsis
             };
-            header.Children.Add(titleText);
+            titleRow.Children.Add(titleIcon);
+            titleRow.Children.Add(titleText);
+            header.Children.Add(titleRow);
             Grid.SetRow(header, 0);
             root.Children.Add(header);
 
@@ -74,7 +97,7 @@ namespace DocumentSlider
             root.Children.Add(host);
             Content = root;
 
-            toastTimer.Tick += (s, e) => { toastTimer.Stop(); toast.Text = ""; };
+            toastTimer.Tick += (s, e) => { toastTimer.Stop(); toast.Text = ""; toastPill.Visibility = Visibility.Collapsed; };
             PreviewKeyDown += OnPreviewKeyDown;
             PreviewMouseDown += (s, e) =>
             {
@@ -125,6 +148,7 @@ namespace DocumentSlider
         public void ShowToast(string msg)
         {
             toast.Text = msg;
+            toastPill.Visibility = string.IsNullOrEmpty(msg) ? Visibility.Collapsed : Visibility.Visible;
             toastTimer.Stop();
             toastTimer.Start();
         }

@@ -4,6 +4,7 @@ Viewer gambar, PDF, dan dokumen Word (.doc/.docx) dengan album buatan sendiri. A
 
 ## Android (5.0+)
 Folder `app/`. Build: `gradlew assembleDebug` -> `app/build/outputs/apk/debug/app-debug.apk`.
+- Album, pengaturan, dan anotasi otomatis dicadangkan ke `Documents/DocumentSlider/` agar tetap ada saat uninstall & install ulang; tersedia juga menu **Cadangan & Pulihkan** (ekspor/impor satu file `.json`).
 
 ## Windows 10 / 11 (x64)
 Folder `windows/DocumentSlider/` (WPF, .NET 8). Build jadi satu file `.exe` mandiri (tidak perlu memasang .NET):
