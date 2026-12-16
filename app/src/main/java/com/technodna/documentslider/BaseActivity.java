@@ -50,7 +50,9 @@ public abstract class BaseActivity extends AppCompatActivity {
             AppBackup.restoreOrInit(this);
             if (r != null) r.run();
         } else {
-            Toast.makeText(this, "Izin penyimpanan diperlukan untuk membaca gambar & PDF", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, Lang.t(this,
+                    "Storage permission is required to read images & PDFs",
+                    "Izin penyimpanan diperlukan untuk membaca gambar & PDF"), Toast.LENGTH_LONG).show();
         }
     }
 

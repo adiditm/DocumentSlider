@@ -112,7 +112,8 @@ public class DocWebView extends WebView implements AnnotatableView {
         docKey = item != null ? item.uri : null;
         contentLoaded = false;
         pageReady = false;
-        loadDataWithBaseURL(null, "<html><body style='font-family:sans-serif;color:#777;text-align:center;padding-top:40vh'>Memuat dokumen…</body></html>",
+        loadDataWithBaseURL(null, "<html><body style='font-family:sans-serif;color:#777;text-align:center;padding-top:40vh'>"
+                        + Lang.t(getContext(), "Loading document…", "Memuat dokumen…") + "</body></html>",
                 "text/html", "utf-8", null);
         final Context ctx = getContext().getApplicationContext();
         Bg.call(new java.util.concurrent.Callable<String>() {

@@ -39,7 +39,9 @@ public class FolderBrowserActivity extends BaseActivity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         pickMode = getIntent().getBooleanExtra(EXTRA_PICK, false);
-        if (pickMode) setTitle("Pilih folder pencarian");
+        setTitle(pickMode
+                ? Lang.t(this, "Select Search Folder", "Pilih folder pencarian")
+                : Lang.t(this, "Open Folder", "Buka Folder"));
         roots = MediaScanner.storageRoots(this);
 
         LinearLayout root = new LinearLayout(this);
@@ -97,7 +99,8 @@ public class FolderBrowserActivity extends BaseActivity {
         });
         root.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        openBtn = UiStyle.styledBtn(this, "Pilih sebuah folder", R.drawable.ic_open, UiStyle.PRIMARY, Color.WHITE, 0);
+        openBtn = UiStyle.styledBtn(this, Lang.t(this, "Choose a folder", "Pilih sebuah folder"),
+                R.drawable.ic_open, UiStyle.PRIMARY, Color.WHITE, 0);
         openBtn.setGravity(Gravity.CENTER);
         openBtn.setPadding(dp(16), dp(12), dp(16), dp(12));
         openBtn.setOnClickListener(new View.OnClickListener() {
@@ -142,18 +145,19 @@ public class FolderBrowserActivity extends BaseActivity {
         entries.clear();
         labels.clear();
         if (dir == null) {
-            pathView.setText("Pilih penyimpanan");
+            pathView.setText(Lang.t(this, "Select storage", "Pilih penyimpanan"));
             for (Map.Entry<File, String> e : roots.entrySet()) {
                 entries.add(e.getKey());
                 labels.add(e.getValue());
             }
             openBtn.setEnabled(false);
-            UiStyle.setBtnContent(this, openBtn, "Pilih sebuah folder", R.drawable.ic_folder, UiStyle.NEUTRAL_FG, 18);
+            UiStyle.setBtnContent(this, openBtn, Lang.t(this, "Choose a folder", "Pilih sebuah folder"),
+                    R.drawable.ic_folder, UiStyle.NEUTRAL_FG, 18);
             openBtn.setTextColor(UiStyle.NEUTRAL_FG);
         } else {
             pathView.setText(dir.getAbsolutePath());
             entries.add(null);
-            labels.add("Kembali ke folder induk (..)");
+            labels.add(Lang.t(this, "Up to parent folder (..)", "Kembali ke folder induk (..)"));
             for (File f : MediaScanner.listSubfolders(dir)) {
                 entries.add(f);
                 labels.add(f.getName());
@@ -161,7 +165,10 @@ public class FolderBrowserActivity extends BaseActivity {
             openBtn.setEnabled(true);
             int iconRes = pickMode ? R.drawable.ic_check : R.drawable.ic_open;
             openBtn.setTextColor(Color.WHITE);
-            UiStyle.setBtnContent(this, openBtn, pickMode ? "Pilih folder ini" : "Buka folder ini…", iconRes, Color.WHITE, 18);
+            UiStyle.setBtnContent(this, openBtn,
+                    pickMode ? Lang.t(this, "Select this folder", "Pilih folder ini")
+                            : Lang.t(this, "Open this folder…", "Buka folder ini…"),
+                    iconRes, Color.WHITE, 18);
             final int my = ++token;
             Bg.call(new java.util.concurrent.Callable<Integer>() {
                 @Override
@@ -173,7 +180,9 @@ public class FolderBrowserActivity extends BaseActivity {
                 public void done(Integer n) {
                     if (my != token || n == null) return;
                     UiStyle.setBtnContent(FolderBrowserActivity.this, openBtn,
-                            (pickMode ? "Pilih folder ini" : "Buka folder ini") + "  (" + n + " item)",
+                            (pickMode ? Lang.t(FolderBrowserActivity.this, "Select this folder", "Pilih folder ini")
+                                    : Lang.t(FolderBrowserActivity.this, "Open this folder", "Buka folder ini"))
+                                    + "  (" + n + " " + Lang.t(FolderBrowserActivity.this, "items", "item") + ")",
                             pickMode ? R.drawable.ic_check : R.drawable.ic_open, Color.WHITE, 18);
                 }
             });

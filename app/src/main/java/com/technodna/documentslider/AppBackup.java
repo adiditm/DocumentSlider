@@ -97,7 +97,9 @@ public final class AppBackup {
                     Bg.UI.post(new Runnable() {
                         @Override
                         public void run() {
-                            Toast.makeText(app, "Album, pengaturan & anotasi dipulihkan otomatis", Toast.LENGTH_LONG).show();
+                            Toast.makeText(app, Lang.t(app,
+                                    "Albums, settings & annotations restored automatically",
+                                    "Album, pengaturan & anotasi dipulihkan otomatis"), Toast.LENGTH_LONG).show();
                         }
                     });
                     return true;
@@ -375,6 +377,7 @@ public final class AppBackup {
             o.put("annColor", viewer.getInt("annColor", 0xFFE53935));
             o.put("annWidth", (double) viewer.getFloat("annWidth", 0.007f));
             o.put("filterMask", filters.getInt("mask", MediaItem.KIND_ALL));
+            o.put("lang", Lang.get(c));
         } catch (Exception ignored) {
         }
         return o;
@@ -385,7 +388,9 @@ public final class AppBackup {
         if (o.has("pdfSlide")) ve.putBoolean("pdfSlide", o.optBoolean("pdfSlide", false));
         if (o.has("annColor")) ve.putInt("annColor", o.optInt("annColor", 0xFFE53935));
         if (o.has("annWidth")) ve.putFloat("annWidth", (float) o.optDouble("annWidth", 0.007));
+        if (o.has("lang")) ve.putString("lang", Lang.ID.equals(o.optString("lang", Lang.EN)) ? Lang.ID : Lang.EN);
         ve.apply();
+        Lang.reload(c);
 
         if (o.has("filterMask")) {
             c.getSharedPreferences("filters", Context.MODE_PRIVATE).edit()

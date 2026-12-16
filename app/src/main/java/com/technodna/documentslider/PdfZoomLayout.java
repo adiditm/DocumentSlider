@@ -210,7 +210,7 @@ public class PdfZoomLayout extends FrameLayout implements AnnotatableView {
                                 doc = d;
                                 ratios = new float[d.pageCount];
                                 for (int i = 0; i < ratios.length; i++) ratios[i] = r0;
-                                if (d.pageCount == 0) showMessage("PDF kosong");
+                                if (d.pageCount == 0) showMessage(Lang.t(ctx, "Empty PDF", "PDF kosong"));
                                 applyWidth(0f);
                                 if (startPage > 0 && startPage < d.pageCount) lm.scrollToPositionWithOffset(startPage, 0);
                                 startPage = 0;
@@ -227,7 +227,9 @@ public class PdfZoomLayout extends FrameLayout implements AnnotatableView {
                             @Override
                             public void run() {
                                 if (gen == generation) {
-                                    showMessage("Tidak dapat membuka PDF ini\n(file rusak atau dikunci kata sandi)");
+                                    showMessage(Lang.t(ctx,
+                                            "Cannot open this PDF\n(corrupted or password-protected)",
+                                            "Tidak dapat membuka PDF ini\n(file rusak atau dikunci kata sandi)"));
                                 }
                             }
                         });

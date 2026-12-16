@@ -44,7 +44,8 @@ public class ViewerActivity extends AppCompatActivity {
             0xFFFB8C00, 0xFF8E24AA, 0xFF111111, 0xFFFFFFFF
     };
     private static final float[] WIDTHS = {0.0035f, 0.007f, 0.014f};
-    private static final String[] WIDTH_LABELS = {"Tipis", "Sedang", "Tebal"};
+    private static final String[] WIDTH_LABELS_EN = {"Thin", "Medium", "Thick"};
+    private static final String[] WIDTH_LABELS_ID = {"Tipis", "Sedang", "Tebal"};
 
     /** Page counts of PDFs, so switching modes again does not reopen every file. */
     private static final Map<String, Integer> PAGE_COUNTS = new HashMap<>();
@@ -84,7 +85,7 @@ public class ViewerActivity extends AppCompatActivity {
             start = buildFromViewIntent(data);
         }
         if (items.isEmpty()) {
-            Toast.makeText(this, "Tidak ada yang bisa ditampilkan", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, Lang.t(this, "Nothing to display", "Tidak ada yang bisa ditampilkan"), Toast.LENGTH_SHORT).show();
             finish();
             return;
         }
@@ -118,7 +119,7 @@ public class ViewerActivity extends AppCompatActivity {
 
         annotateBtn = overlay(d);
         annotateBtn.setGravity(Gravity.CENTER_VERTICAL);
-        UiStyle.setBtnContent(this, annotateBtn, "Anotasi", R.drawable.ic_edit, Color.WHITE, 16);
+        UiStyle.setBtnContent(this, annotateBtn, Lang.t(this, "Annotate", "Anotasi"), R.drawable.ic_edit, Color.WHITE, 16);
         annotateBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -158,7 +159,7 @@ public class ViewerActivity extends AppCompatActivity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
 
         busy = overlay(d);
-        busy.setText("Menyiapkan halaman PDF…");
+        busy.setText(Lang.t(this, "Preparing PDF pages…", "Menyiapkan halaman PDF…"));
         busy.setVisibility(View.GONE);
         root.addView(busy, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
@@ -310,7 +311,9 @@ public class ViewerActivity extends AppCompatActivity {
         slideMode = !slideMode;
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_SLIDE, slideMode).apply();
         AppBackup.syncSettingsAsync(this);
-        Toast.makeText(this, slideMode ? "PDF: satu slide per halaman" : "PDF: scroll per dokumen", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, slideMode
+                ? Lang.t(this, "PDF: one slide per page", "PDF: satu slide per halaman")
+                : Lang.t(this, "PDF: scroll per document", "PDF: scroll per dokumen"), Toast.LENGTH_SHORT).show();
         updateModeBtn();
         applySlides(doc, page);
     }
@@ -333,10 +336,10 @@ public class ViewerActivity extends AppCompatActivity {
         boolean show = false;
         if (s != null) {
             if (s.page >= 0) {
-                bottom.setText("Halaman " + (s.page + 1) + " / " + s.pageCount);
+                bottom.setText(Lang.t(this, "Page ", "Halaman ") + (s.page + 1) + " / " + s.pageCount);
                 show = true;
             } else if (s.item.pdf && pdfPage[0] >= 0) {
-                bottom.setText("Halaman " + (pdfPage[0] + 1) + " / " + pdfPage[1]);
+                bottom.setText(Lang.t(this, "Page ", "Halaman ") + (pdfPage[0] + 1) + " / " + pdfPage[1]);
                 show = true;
             }
         }
@@ -442,9 +445,10 @@ public class ViewerActivity extends AppCompatActivity {
         actionRow.setLayoutParams(arLp);
 
         widthBtns.clear();
+        String[] widthLabels = Lang.isId(this) ? WIDTH_LABELS_ID : WIDTH_LABELS_EN;
         for (int i = 0; i < WIDTHS.length; i++) {
             final float w = WIDTHS[i];
-            TextView b = barButton(d, WIDTH_LABELS[i], 0, 0xFF334155);
+            TextView b = barButton(d, widthLabels[i], 0, 0xFF334155);
             b.setTag(w);
             LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) b.getLayoutParams();
             lp.rightMargin = (int) (6 * d);
@@ -468,14 +472,16 @@ public class ViewerActivity extends AppCompatActivity {
             public void onClick(View v) {
                 if (adapter != null && pager != null) {
                     if (!adapter.undoAt(pager.getCurrentItem())) {
-                        Toast.makeText(ViewerActivity.this, "Tidak ada coretan untuk dibatalkan", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(ViewerActivity.this,
+                                Lang.t(ViewerActivity.this, "No strokes to undo", "Tidak ada coretan untuk dibatalkan"),
+                                Toast.LENGTH_SHORT).show();
                     }
                 }
             }
         });
         actionRow.addView(undoBtn);
 
-        TextView clearBtn = barButton(d, "Hapus", R.drawable.ic_delete, 0xFF991B1B);
+        TextView clearBtn = barButton(d, Lang.t(this, "Clear", "Hapus"), R.drawable.ic_delete, 0xFF991B1B);
         ((LinearLayout.LayoutParams) clearBtn.getLayoutParams()).rightMargin = (int) (6 * d);
         clearBtn.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -483,25 +489,29 @@ public class ViewerActivity extends AppCompatActivity {
                 if (adapter == null || pager == null) return;
                 final int pos = pager.getCurrentItem();
                 if (!adapter.hasAnnotationsAt(pos)) {
-                    Toast.makeText(ViewerActivity.this, "Belum ada coretan di halaman ini", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(ViewerActivity.this,
+                            Lang.t(ViewerActivity.this, "No annotations on this page yet", "Belum ada coretan di halaman ini"),
+                            Toast.LENGTH_SHORT).show();
                     return;
                 }
                 new AlertDialog.Builder(ViewerActivity.this)
-                        .setTitle("Hapus anotasi")
-                        .setMessage("Hapus semua coretan di halaman/dokumen ini?")
-                        .setPositiveButton("Hapus", new DialogInterface.OnClickListener() {
+                        .setTitle(Lang.t(ViewerActivity.this, "Clear annotations", "Hapus anotasi"))
+                        .setMessage(Lang.t(ViewerActivity.this,
+                                "Clear all strokes on this page/document?",
+                                "Hapus semua coretan di halaman/dokumen ini?"))
+                        .setPositiveButton(Lang.t(ViewerActivity.this, "Clear", "Hapus"), new DialogInterface.OnClickListener() {
                             @Override
                             public void onClick(DialogInterface dialog, int which) {
                                 adapter.clearAt(pos);
                             }
                         })
-                        .setNegativeButton("Batal", null)
+                        .setNegativeButton(Lang.t(ViewerActivity.this, "Cancel", "Batal"), null)
                         .show();
             }
         });
         actionRow.addView(clearBtn);
 
-        TextView doneBtn = barButton(d, "Selesai", R.drawable.ic_check, UiStyle.EMERALD);
+        TextView doneBtn = barButton(d, Lang.t(this, "Done", "Selesai"), R.drawable.ic_check, UiStyle.EMERALD);
         doneBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -553,10 +563,10 @@ public class ViewerActivity extends AppCompatActivity {
                 gd.setColor(0xEB059669);
                 gd.setCornerRadius(8 * density);
                 UiStyle.setBg(annotateBtn, gd);
-                UiStyle.setBtnContent(this, annotateBtn, "Anotasi (Aktif)", R.drawable.ic_edit, Color.WHITE, 16);
+                UiStyle.setBtnContent(this, annotateBtn, Lang.t(this, "Annotating", "Anotasi (Aktif)"), R.drawable.ic_edit, Color.WHITE, 16);
             } else {
                 annotateBtn.setBackgroundResource(R.drawable.bg_overlay);
-                UiStyle.setBtnContent(this, annotateBtn, "Anotasi", R.drawable.ic_edit, Color.WHITE, 16);
+                UiStyle.setBtnContent(this, annotateBtn, Lang.t(this, "Annotate", "Anotasi"), R.drawable.ic_edit, Color.WHITE, 16);
             }
         }
         if (bottom != null && bottom.getLayoutParams() instanceof FrameLayout.LayoutParams) {
@@ -650,7 +660,11 @@ public class ViewerActivity extends AppCompatActivity {
         };
         updatePreview.run();
 
-        String[] labels = {"Merah (R)", "Hijau (G)", "Biru (B)"};
+        String[] labels = {
+                Lang.t(this, "Red (R)", "Merah (R)"),
+                Lang.t(this, "Green (G)", "Hijau (G)"),
+                Lang.t(this, "Blue (B)", "Biru (B)")
+        };
         for (int i = 0; i < 3; i++) {
             final int idx = i;
             TextView lbl = new TextView(this);
@@ -682,15 +696,15 @@ public class ViewerActivity extends AppCompatActivity {
         }
 
         new AlertDialog.Builder(this)
-                .setTitle("Pilih Warna Kustom")
+                .setTitle(Lang.t(this, "Pick Custom Color", "Pilih Warna Kustom"))
                 .setView(panel)
-                .setPositiveButton("Pakai", new DialogInterface.OnClickListener() {
+                .setPositiveButton(Lang.t(this, "Use", "Pakai"), new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         setPenColor(Color.rgb(rgb[0], rgb[1], rgb[2]));
                     }
                 })
-                .setNegativeButton("Batal", null)
+                .setNegativeButton(Lang.t(this, "Cancel", "Batal"), null)
                 .show();
     }
 

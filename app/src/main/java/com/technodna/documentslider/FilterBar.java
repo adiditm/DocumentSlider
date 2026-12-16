@@ -34,9 +34,9 @@ public class FilterBar extends LinearLayout {
         setBackgroundColor(Color.WHITE);
         float d = c.getResources().getDisplayMetrics().density;
         setPadding((int) (8 * d), (int) (6 * d), (int) (8 * d), (int) (6 * d));
-        add(c, "Gambar", MediaItem.KIND_IMAGE, UiStyle.PRIMARY, UiStyle.TEAL_SOFT);
+        add(c, Lang.t(c, "Images", "Gambar"), MediaItem.KIND_IMAGE, UiStyle.PRIMARY, UiStyle.TEAL_SOFT);
         add(c, "PDF", MediaItem.KIND_PDF, 0xFFD9534F, UiStyle.DANGER_SOFT);
-        add(c, "Dokumen", MediaItem.KIND_DOC, UiStyle.BLUE, UiStyle.BLUE_SOFT);
+        add(c, Lang.t(c, "Documents", "Dokumen"), MediaItem.KIND_DOC, UiStyle.BLUE, UiStyle.BLUE_SOFT);
     }
 
     private void add(final Context c, String label, final int bit, int fgColor, int chipBg) {

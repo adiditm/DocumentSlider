@@ -29,16 +29,17 @@ public class AlbumListActivity extends BaseActivity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        setTitle(Lang.t(this, "Albums", "Album"));
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
 
-        Button add = UiStyle.styledBtn(this, "Album baru", R.drawable.ic_add, UiStyle.PRIMARY, Color.WHITE, 0);
+        Button add = UiStyle.styledBtn(this, Lang.t(this, "New album", "Album baru"), R.drawable.ic_add, UiStyle.PRIMARY, Color.WHITE, 0);
         add.setGravity(Gravity.CENTER);
         add.setPadding(dp(16), dp(12), dp(16), dp(12));
         add.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                AlbumUi.askName(AlbumListActivity.this, "Nama album baru", "", new AlbumUi.NameCallback() {
+                AlbumUi.askName(AlbumListActivity.this, Lang.t(AlbumListActivity.this, "New album name", "Nama album baru"), "", new AlbumUi.NameCallback() {
                     @Override
                     public void onName(String name) {
                         AlbumStore.Album a = AlbumStore.get(AlbumListActivity.this).create(name);
@@ -53,7 +54,9 @@ public class AlbumListActivity extends BaseActivity {
         root.addView(add, alp);
 
         empty = new TextView(this);
-        empty.setText("Belum ada album.\nBuat album baru, lalu tambahkan gambar & PDF dari folder mana pun.");
+        empty.setText(Lang.t(this,
+                "No albums yet.\nCreate a new album, then add images & PDFs from any folder.",
+                "Belum ada album.\nBuat album baru, lalu tambahkan gambar & PDF dari folder mana pun."));
         empty.setGravity(android.view.Gravity.CENTER);
         empty.setTextColor(Color.GRAY);
         empty.setPadding(dp(24), dp(40), dp(24), dp(24));
@@ -87,7 +90,7 @@ public class AlbumListActivity extends BaseActivity {
                 row.addView(nameTv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
                 TextView countTv = new TextView(AlbumListActivity.this);
-                countTv.setText(a.items.size() + " item");
+                countTv.setText(a.items.size() + " " + Lang.t(AlbumListActivity.this, "items", "item"));
                 countTv.setTextSize(12);
                 countTv.setTextColor(UiStyle.PRIMARY);
                 countTv.setTypeface(countTv.getTypeface(), android.graphics.Typeface.BOLD);
@@ -144,11 +147,15 @@ public class AlbumListActivity extends BaseActivity {
     private void options(final AlbumStore.Album a) {
         new AlertDialog.Builder(this)
                 .setTitle(a.name)
-                .setItems(new String[]{"Ganti nama", "Hapus album"}, new DialogInterface.OnClickListener() {
+                .setItems(new String[]{
+                        Lang.t(this, "Rename", "Ganti nama"),
+                        Lang.t(this, "Delete album", "Hapus album")
+                }, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface d, int which) {
                         if (which == 0) {
-                            AlbumUi.askName(AlbumListActivity.this, "Ganti nama album", a.name,
+                            AlbumUi.askName(AlbumListActivity.this,
+                                    Lang.t(AlbumListActivity.this, "Rename album", "Ganti nama album"), a.name,
                                     new AlbumUi.NameCallback() {
                                         @Override
                                         public void onName(String name) {
@@ -158,15 +165,17 @@ public class AlbumListActivity extends BaseActivity {
                                     });
                         } else {
                             new AlertDialog.Builder(AlbumListActivity.this)
-                                    .setMessage("Hapus album \"" + a.name + "\"? (File asli tidak dihapus)")
-                                    .setPositiveButton("Hapus", new DialogInterface.OnClickListener() {
+                                    .setMessage(Lang.t(AlbumListActivity.this,
+                                            "Delete album \"" + a.name + "\"? (Original files are not deleted)",
+                                            "Hapus album \"" + a.name + "\"? (File asli tidak dihapus)"))
+                                    .setPositiveButton(Lang.t(AlbumListActivity.this, "Delete", "Hapus"), new DialogInterface.OnClickListener() {
                                         @Override
                                         public void onClick(DialogInterface d2, int w) {
                                             AlbumStore.get(AlbumListActivity.this).delete(a.id);
                                             onResume();
                                         }
                                     })
-                                    .setNegativeButton("Batal", null)
+                                    .setNegativeButton(Lang.t(AlbumListActivity.this, "Cancel", "Batal"), null)
                                     .show();
                         }
                     }

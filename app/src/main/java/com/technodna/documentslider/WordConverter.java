@@ -35,15 +35,16 @@ public final class WordConverter {
             byte[] data = readAll(c.getContentResolver().openInputStream(Uri.parse(item.uri)));
             String body;
             if (data.length > 4 && data[0] == 'P' && data[1] == 'K') {
-                body = docxBody(data); // zip container => .docx (whatever the extension says)
+                body = docxBody(c, data); // zip container => .docx (whatever the extension says)
             } else if (data.length > 8 && (data[0] & 0xFF) == 0xD0 && (data[1] & 0xFF) == 0xCF) {
-                body = docBody(data);
+                body = docBody(c, data);
             } else {
-                return page("<p>Format dokumen tidak dikenali.</p>");
+                return page("<p>" + Lang.t(c, "Unrecognized document format.", "Format dokumen tidak dikenali.") + "</p>");
             }
             return page(body);
         } catch (Throwable t) {
-            return page("<p>Tidak dapat membuka dokumen ini.<br><small>" + esc(String.valueOf(t.getMessage())) + "</small></p>");
+            return page("<p>" + Lang.t(c, "Cannot open this document.", "Tidak dapat membuka dokumen ini.")
+                    + "<br><small>" + esc(String.valueOf(t.getMessage())) + "</small></p>");
         }
     }
 
@@ -61,7 +62,7 @@ public final class WordConverter {
 
     // ------------------------------------------------------------------ .docx
 
-    private static String docxBody(byte[] zipBytes) throws Exception {
+    private static String docxBody(Context c, byte[] zipBytes) throws Exception {
         byte[] docXml = null, relsXml = null;
         Map<String, byte[]> media = new HashMap<>();
         ZipInputStream zin = new ZipInputStream(new ByteArrayInputStream(zipBytes));
@@ -79,7 +80,7 @@ public final class WordConverter {
                 media.put(n, b);
             }
         }
-        if (docXml == null) throw new IOException("word/document.xml tidak ada");
+        if (docXml == null) throw new IOException(Lang.t(c, "Missing word/document.xml", "word/document.xml tidak ada"));
         Map<String, String> rels = new HashMap<>();
         if (relsXml != null) {
             XmlPullParser p = Xml.newPullParser();
@@ -321,14 +322,14 @@ public final class WordConverter {
 
     // ------------------------------------------------------------------ .doc (OLE2 / Word 97-2003)
 
-    private static String docBody(byte[] file) throws IOException {
-        Ole ole = new Ole(file);
+    private static String docBody(Context c, byte[] file) throws IOException {
+        Ole ole = new Ole(c, file);
         byte[] wd = ole.stream("WordDocument");
-        if (wd == null) throw new IOException("Bukan dokumen Word");
+        if (wd == null) throw new IOException(Lang.t(c, "Not a Word document", "Bukan dokumen Word"));
         int flags = u16(wd, 0x0A);
-        if ((flags & 0x0100) != 0) throw new IOException("Dokumen dikunci kata sandi");
+        if ((flags & 0x0100) != 0) throw new IOException(Lang.t(c, "Document is password-protected", "Dokumen dikunci kata sandi"));
         byte[] table = ole.stream((flags & 0x0200) != 0 ? "1Table" : "0Table");
-        if (table == null) throw new IOException("Tabel dokumen tidak ditemukan");
+        if (table == null) throw new IOException(Lang.t(c, "Document table not found", "Tabel dokumen tidak ditemukan"));
 
         int csw = u16(wd, 32);
         int pos = 32 + 2 + csw * 2;
@@ -338,12 +339,14 @@ public final class WordConverter {
         int blob = lwPos + cslw * 4 + 2;
         int fcClx = (int) u32(wd, blob + 33 * 8);
         int lcbClx = (int) u32(wd, blob + 33 * 8 + 4);
-        if (lcbClx <= 0 || fcClx < 0 || fcClx + lcbClx > table.length) throw new IOException("Struktur dokumen tidak dikenali");
+        if (lcbClx <= 0 || fcClx < 0 || fcClx + lcbClx > table.length)
+            throw new IOException(Lang.t(c, "Unrecognized document structure", "Struktur dokumen tidak dikenali"));
 
         int p = fcClx;
         int end = fcClx + lcbClx;
         while (p < end && (table[p] & 0xFF) == 1) p += 3 + u16(table, p + 1);
-        if (p >= end || (table[p] & 0xFF) != 2) throw new IOException("Teks dokumen tidak ditemukan");
+        if (p >= end || (table[p] & 0xFF) != 2)
+            throw new IOException(Lang.t(c, "Document text not found", "Teks dokumen tidak ditemukan"));
         int lcb = (int) u32(table, p + 1);
         int plc = p + 5;
         int n = (lcb - 4) / 12;
@@ -422,9 +425,9 @@ public final class WordConverter {
         byte[] miniStream = new byte[0];
         final Map<String, int[]> entries = new HashMap<>(); // name -> {start, size}
 
-        Ole(byte[] data) throws IOException {
+        Ole(Context c, byte[] data) throws IOException {
             d = data;
-            if (d.length < 512) throw new IOException("File terlalu kecil");
+            if (d.length < 512) throw new IOException(Lang.t(c, "File too small", "File terlalu kecil"));
             sectorSize = 1 << u16(d, 0x1E);
             miniSize = 1 << u16(d, 0x20);
             miniCutoff = (int) u32(d, 0x38);
@@ -477,7 +480,7 @@ public final class WordConverter {
 
         int sectorOffset(int s) throws IOException {
             long off = (long) (s + 1) * sectorSize;
-            if (s < 0 || off + sectorSize > d.length) throw new IOException("Sektor di luar file");
+            if (s < 0 || off + sectorSize > d.length) throw new IOException("Sector out of range");
             return (int) off;
         }
 
@@ -526,7 +529,7 @@ public final class WordConverter {
     // ------------------------------------------------------------------ helpers
 
     private static byte[] readAll(InputStream in) throws IOException {
-        if (in == null) throw new IOException("Tidak bisa membuka file");
+        if (in == null) throw new IOException("Cannot open file");
         try {
             return readAll(in, true);
         } finally {
@@ -540,7 +543,7 @@ public final class WordConverter {
         int n;
         while ((n = in.read(buf)) > 0) {
             bo.write(buf, 0, n);
-            if (limit && bo.size() > MAX_BYTES) throw new IOException("File terlalu besar");
+            if (limit && bo.size() > MAX_BYTES) throw new IOException("File too large");
         }
         return bo.toByteArray();
     }

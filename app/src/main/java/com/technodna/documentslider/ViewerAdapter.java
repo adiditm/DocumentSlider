@@ -189,7 +189,9 @@ public class ViewerAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
                             if (b != null) {
                                 vh.view.setImageBitmap(b);
                             } else {
-                                Toast.makeText(ctx, "Tidak bisa membuka halaman " + (s.page + 1) + " dari " + it.name,
+                                Toast.makeText(ctx,
+                                        Lang.t(ctx, "Cannot open page " + (s.page + 1) + " of " + it.name,
+                                                "Tidak bisa membuka halaman " + (s.page + 1) + " dari " + it.name),
                                         Toast.LENGTH_SHORT).show();
                             }
                         }
@@ -210,7 +212,9 @@ public class ViewerAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
                         if (b != null) {
                             vh.view.setImageBitmap(b);
                         } else {
-                            Toast.makeText(ctx, "Tidak bisa membuka " + it.name, Toast.LENGTH_SHORT).show();
+                            Toast.makeText(ctx,
+                                    Lang.t(ctx, "Cannot open " + it.name, "Tidak bisa membuka " + it.name),
+                                    Toast.LENGTH_SHORT).show();
                         }
                     }
                 });

@@ -8,6 +8,8 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -25,6 +27,7 @@ public class MainActivity extends BaseActivity {
     private static final int REQ_IMPORT_BACKUP = 22;
 
     private TextView backupDesc;
+    private String builtLang;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -33,7 +36,8 @@ public class MainActivity extends BaseActivity {
         withStorage(new Runnable() {
             @Override
             public void run() {
-                updateBackupDesc();
+                if (!Lang.get(MainActivity.this).equals(builtLang)) buildUi();
+                else updateBackupDesc();
             }
         });
     }
@@ -41,10 +45,42 @@ public class MainActivity extends BaseActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        updateBackupDesc();
+        if (!Lang.get(this).equals(builtLang)) {
+            buildUi();
+            supportInvalidateOptionsMenu();
+        } else {
+            updateBackupDesc();
+        }
+    }
+
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        menu.add(0, 1, 0, Lang.t(this, "Language: English", "Bahasa: Indonesia"))
+                .setIcon(UiStyle.tintedIcon(this, R.drawable.ic_language, Color.WHITE, 22))
+                .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+        return true;
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(MenuItem item) {
+        if (item.getItemId() == 1) {
+            switchLanguage();
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
+    }
+
+    private void switchLanguage() {
+        Lang.toggle(this);
+        buildUi();
+        supportInvalidateOptionsMenu();
+        Toast.makeText(this,
+                Lang.t(this, "Language set to English", "Bahasa diubah ke Indonesia"),
+                Toast.LENGTH_SHORT).show();
     }
 
     private void buildUi() {
+        builtLang = Lang.get(this);
         ScrollView sv = new ScrollView(this);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -64,15 +100,42 @@ public class MainActivity extends BaseActivity {
         hlp.bottomMargin = dp(18);
         hero.setLayoutParams(hlp);
 
+        LinearLayout titleRow = new LinearLayout(this);
+        titleRow.setOrientation(LinearLayout.HORIZONTAL);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+
         TextView title = new TextView(this);
         title.setText("Document Slider");
         title.setTextSize(26);
         title.setTextColor(Color.WHITE);
         title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
-        hero.addView(title);
+        titleRow.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView langPill = new TextView(this);
+        langPill.setTextColor(Color.WHITE);
+        langPill.setTextSize(12.5f);
+        langPill.setTypeface(langPill.getTypeface(), android.graphics.Typeface.BOLD);
+        langPill.setGravity(Gravity.CENTER_VERTICAL);
+        langPill.setPadding(dp(10), dp(5), dp(10), dp(5));
+        GradientDrawable langBg = new GradientDrawable();
+        langBg.setColor(0x33FFFFFF);
+        langBg.setCornerRadius(dp(14));
+        langBg.setStroke(Math.max(1, dp(1)), 0x55FFFFFF);
+        UiStyle.setBg(langPill, langBg);
+        UiStyle.setBtnContent(this, langPill, Lang.t(this, "EN / ID", "ID / EN"), R.drawable.ic_language, Color.WHITE, 16);
+        langPill.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                switchLanguage();
+            }
+        });
+        titleRow.addView(langPill);
+        hero.addView(titleRow);
 
         TextView sub = new TextView(this);
-        sub.setText("Lihat gambar, PDF & dokumen Word, beri anotasi pensil, geser kiri-kanan, dan susun album sendiri.");
+        sub.setText(Lang.t(this,
+                "View images, PDFs & Word documents, add pencil annotations, swipe left/right, and organize custom albums.",
+                "Lihat gambar, PDF & dokumen Word, beri anotasi pensil, geser kiri-kanan, dan susun album sendiri."));
         sub.setTextSize(13.5f);
         sub.setTextColor(0xE6FFFFFF);
         sub.setPadding(0, dp(6), 0, 0);
@@ -80,7 +143,9 @@ public class MainActivity extends BaseActivity {
         root.addView(hero);
 
         root.addView(card(R.drawable.ic_folder, UiStyle.AMBER_SOFT, UiStyle.AMBER,
-                "Buka Folder", "Tampilkan seluruh isi satu folder sebagai thumbnail (urut nama).",
+                Lang.t(this, "Open Folder", "Buka Folder"),
+                Lang.t(this, "Show all supported files in a folder as thumbnails (sorted by name).",
+                        "Tampilkan seluruh isi satu folder sebagai thumbnail (urut nama)."),
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -93,7 +158,9 @@ public class MainActivity extends BaseActivity {
                     }
                 }));
         root.addView(card(R.drawable.ic_file_search, UiStyle.BLUE_SOFT, UiStyle.BLUE,
-                "Buka File", "Cari & pilih satu atau beberapa gambar / PDF / dokumen Word (bisa dipersempit per folder dan jenis file).",
+                Lang.t(this, "Open Files", "Buka File"),
+                Lang.t(this, "Find & select one or more images / PDFs / Word documents (filter by folder and file type).",
+                        "Cari & pilih satu atau beberapa gambar / PDF / dokumen Word (bisa dipersempit per folder dan jenis file)."),
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -108,7 +175,9 @@ public class MainActivity extends BaseActivity {
                     }
                 }));
         root.addView(card(R.drawable.ic_album, UiStyle.PURPLE_SOFT, UiStyle.PURPLE,
-                "Album", "Kumpulkan gambar & PDF dari berbagai folder, atur urutannya sendiri.",
+                Lang.t(this, "Albums", "Album"),
+                Lang.t(this, "Collect images & PDFs from any folder and arrange their order yourself.",
+                        "Kumpulkan gambar & PDF dari berbagai folder, atur urutannya sendiri."),
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -122,7 +191,9 @@ public class MainActivity extends BaseActivity {
                 }));
 
         View backupCard = card(R.drawable.ic_backup, UiStyle.EMERALD_SOFT, UiStyle.EMERALD,
-                "Cadangan & Pulihkan", "Menyimpan album, pengaturan & anotasi agar aman saat install ulang.",
+                Lang.t(this, "Backup & Restore", "Cadangan & Pulihkan"),
+                Lang.t(this, "Keep albums, settings & annotations safe across reinstalls.",
+                        "Menyimpan album, pengaturan & anotasi agar aman saat install ulang."),
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -140,22 +211,28 @@ public class MainActivity extends BaseActivity {
         if (AppBackup.canWriteExternal(this)) {
             boolean has = AppBackup.hasExternalBackup();
             backupDesc.setText(has
-                    ? "Cadangan otomatis aktif di Documents/DocumentSlider (aman saat install ulang)."
-                    : "Cadangan otomatis aktif di Documents/DocumentSlider. Ekspor/impor file juga tersedia.");
+                    ? Lang.t(this,
+                    "Auto-backup active in Documents/DocumentSlider (safe across reinstalls).",
+                    "Cadangan otomatis aktif di Documents/DocumentSlider (aman saat install ulang).")
+                    : Lang.t(this,
+                    "Auto-backup active in Documents/DocumentSlider. File export/import is also available.",
+                    "Cadangan otomatis aktif di Documents/DocumentSlider. Ekspor/impor file juga tersedia."));
         } else {
-            backupDesc.setText("Ketuk untuk cadangkan/pulihkan album, pengaturan & anotasi atau ekspor ke file.");
+            backupDesc.setText(Lang.t(this,
+                    "Tap to back up or restore albums, settings & annotations, or export to a file.",
+                    "Ketuk untuk cadangkan/pulihkan album, pengaturan & anotasi atau ekspor ke file."));
         }
     }
 
     private void showBackupDialog() {
         String[] opts = {
-                "Cadangkan sekarang ke Documents",
-                "Pulihkan dari Documents",
-                "Ekspor ke file cadangan…",
-                "Impor dari file cadangan…"
+                Lang.t(this, "Back up now to Documents", "Cadangkan sekarang ke Documents"),
+                Lang.t(this, "Restore from Documents", "Pulihkan dari Documents"),
+                Lang.t(this, "Export to backup file…", "Ekspor ke file cadangan…"),
+                Lang.t(this, "Import from backup file…", "Impor dari file cadangan…")
         };
         new AlertDialog.Builder(this)
-                .setTitle("Cadangan & Pulihkan")
+                .setTitle(Lang.t(this, "Backup & Restore", "Cadangan & Pulihkan"))
                 .setItems(opts, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface d, int which) {
@@ -166,13 +243,17 @@ public class MainActivity extends BaseActivity {
                                     public void run() {
                                         if (!AppBackup.canWriteExternal(MainActivity.this)) {
                                             Toast.makeText(MainActivity.this,
-                                                    "Izin tulis penyimpanan tidak tersedia; gunakan Ekspor ke file.",
+                                                    Lang.t(MainActivity.this,
+                                                            "Write storage permission unavailable; use Export to file.",
+                                                            "Izin tulis penyimpanan tidak tersedia; gunakan Ekspor ke file."),
                                                     Toast.LENGTH_LONG).show();
                                             return;
                                         }
                                         AppBackup.syncAllAsync(MainActivity.this);
                                         Toast.makeText(MainActivity.this,
-                                                "Album, pengaturan & anotasi dicadangkan ke Documents/DocumentSlider",
+                                                Lang.t(MainActivity.this,
+                                                        "Albums, settings & annotations backed up to Documents/DocumentSlider",
+                                                        "Album, pengaturan & anotasi dicadangkan ke Documents/DocumentSlider"),
                                                 Toast.LENGTH_LONG).show();
                                         updateBackupDesc();
                                     }
@@ -192,10 +273,19 @@ public class MainActivity extends BaseActivity {
                                             public void done(Boolean ok) {
                                                 Toast.makeText(MainActivity.this,
                                                         Boolean.TRUE.equals(ok)
-                                                                ? "Album, pengaturan & anotasi berhasil dipulihkan"
-                                                                : "Cadangan belum ditemukan di Documents/DocumentSlider",
+                                                                ? Lang.t(MainActivity.this,
+                                                                "Albums, settings & annotations restored",
+                                                                "Album, pengaturan & anotasi berhasil dipulihkan")
+                                                                : Lang.t(MainActivity.this,
+                                                                "No backup found in Documents/DocumentSlider",
+                                                                "Cadangan belum ditemukan di Documents/DocumentSlider"),
                                                         Toast.LENGTH_LONG).show();
-                                                updateBackupDesc();
+                                                if (!Lang.get(MainActivity.this).equals(builtLang)) {
+                                                    buildUi();
+                                                    supportInvalidateOptionsMenu();
+                                                } else {
+                                                    updateBackupDesc();
+                                                }
                                             }
                                         });
                                     }
@@ -210,7 +300,9 @@ public class MainActivity extends BaseActivity {
                                     try {
                                         startActivityForResult(i, REQ_EXPORT_BACKUP);
                                     } catch (Exception e) {
-                                        Toast.makeText(MainActivity.this, "Tidak ada pemilih file sistem", Toast.LENGTH_SHORT).show();
+                                        Toast.makeText(MainActivity.this,
+                                                Lang.t(MainActivity.this, "No system file picker available", "Tidak ada pemilih file sistem"),
+                                                Toast.LENGTH_SHORT).show();
                                     }
                                 } else {
                                     withStorage(new Runnable() {
@@ -229,8 +321,8 @@ public class MainActivity extends BaseActivity {
                                                 public void done(Boolean ok) {
                                                     Toast.makeText(MainActivity.this,
                                                             Boolean.TRUE.equals(ok)
-                                                                    ? "Cadangan disimpan ke " + out.getAbsolutePath()
-                                                                    : "Gagal menyimpan file cadangan",
+                                                                    ? Lang.t(MainActivity.this, "Backup saved to ", "Cadangan disimpan ke ") + out.getAbsolutePath()
+                                                                    : Lang.t(MainActivity.this, "Failed to save backup file", "Gagal menyimpan file cadangan"),
                                                             Toast.LENGTH_LONG).show();
                                                 }
                                             });
@@ -247,10 +339,13 @@ public class MainActivity extends BaseActivity {
                                 i.setType("*/*");
                                 try {
                                     startActivityForResult(
-                                            Build.VERSION.SDK_INT >= 19 ? i : Intent.createChooser(i, "Pilih file cadangan"),
+                                            Build.VERSION.SDK_INT >= 19 ? i : Intent.createChooser(i,
+                                                    Lang.t(MainActivity.this, "Select backup file", "Pilih file cadangan")),
                                             REQ_IMPORT_BACKUP);
                                 } catch (Exception e) {
-                                    Toast.makeText(MainActivity.this, "Tidak ada pemilih file sistem", Toast.LENGTH_SHORT).show();
+                                    Toast.makeText(MainActivity.this,
+                                            Lang.t(MainActivity.this, "No system file picker available", "Tidak ada pemilih file sistem"),
+                                            Toast.LENGTH_SHORT).show();
                                 }
                                 break;
                             }
@@ -259,7 +354,7 @@ public class MainActivity extends BaseActivity {
                         }
                     }
                 })
-                .setNegativeButton("Tutup", null)
+                .setNegativeButton(Lang.t(this, "Close", "Tutup"), null)
                 .show();
     }
 
@@ -278,7 +373,9 @@ public class MainActivity extends BaseActivity {
                 @Override
                 public void done(Boolean ok) {
                     Toast.makeText(MainActivity.this,
-                            Boolean.TRUE.equals(ok) ? "File cadangan berhasil disimpan" : "Gagal menyimpan file cadangan",
+                            Boolean.TRUE.equals(ok)
+                                    ? Lang.t(MainActivity.this, "Backup file saved", "File cadangan berhasil disimpan")
+                                    : Lang.t(MainActivity.this, "Failed to save backup file", "Gagal menyimpan file cadangan"),
                             Toast.LENGTH_LONG).show();
                 }
             });
@@ -293,10 +390,15 @@ public class MainActivity extends BaseActivity {
                 public void done(Boolean ok) {
                     Toast.makeText(MainActivity.this,
                             Boolean.TRUE.equals(ok)
-                                    ? "Album, pengaturan & anotasi berhasil diimpor"
-                                    : "File cadangan tidak valid atau gagal dibaca",
+                                    ? Lang.t(MainActivity.this, "Albums, settings & annotations imported", "Album, pengaturan & anotasi berhasil diimpor")
+                                    : Lang.t(MainActivity.this, "Invalid or unreadable backup file", "File cadangan tidak valid atau gagal dibaca"),
                             Toast.LENGTH_LONG).show();
-                    updateBackupDesc();
+                    if (!Lang.get(MainActivity.this).equals(builtLang)) {
+                        buildUi();
+                        supportInvalidateOptionsMenu();
+                    } else {
+                        updateBackupDesc();
+                    }
                 }
             });
         }

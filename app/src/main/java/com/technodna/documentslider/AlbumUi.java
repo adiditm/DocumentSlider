@@ -33,13 +33,13 @@ public final class AlbumUi {
                     public void onClick(DialogInterface d, int w) {
                         String n = et.getText().toString().trim();
                         if (n.isEmpty()) {
-                            Toast.makeText(a, "Nama tidak boleh kosong", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(a, Lang.t(a, "Name cannot be empty", "Nama tidak boleh kosong"), Toast.LENGTH_SHORT).show();
                         } else {
                             cb.onName(n);
                         }
                     }
                 })
-                .setNegativeButton("Batal", null)
+                .setNegativeButton(Lang.t(a, "Cancel", "Batal"), null)
                 .show();
     }
 
@@ -48,17 +48,17 @@ public final class AlbumUi {
         final AlbumStore store = AlbumStore.get(a);
         final List<AlbumStore.Album> albums = store.all();
         String[] labels = new String[albums.size() + 1];
-        labels[0] = "+ Album baru…";
+        labels[0] = Lang.t(a, "+ New album…", "+ Album baru…");
         for (int i = 0; i < albums.size(); i++) {
             labels[i + 1] = albums.get(i).name + "  (" + albums.get(i).items.size() + ")";
         }
         new AlertDialog.Builder(a)
-                .setTitle("Tambah " + items.size() + " item ke album")
+                .setTitle(Lang.t(a, "Add " + items.size() + " items to album", "Tambah " + items.size() + " item ke album"))
                 .setItems(labels, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface d, int which) {
                         if (which == 0) {
-                            askName(a, "Nama album baru", "", new NameCallback() {
+                            askName(a, Lang.t(a, "New album name", "Nama album baru"), "", new NameCallback() {
                                 @Override
                                 public void onName(String name) {
                                     AlbumStore.Album al = store.create(name);
@@ -70,15 +70,16 @@ public final class AlbumUi {
                         }
                     }
                 })
-                .setNegativeButton("Batal", null)
+                .setNegativeButton(Lang.t(a, "Cancel", "Batal"), null)
                 .show();
     }
 
     private static void finish(Activity a, AlbumStore store, AlbumStore.Album al, List<MediaItem> items, Runnable done) {
         int added = store.addItems(al.id, items);
         int skipped = items.size() - added;
-        String msg = added + " item ditambahkan ke \"" + al.name + "\"";
-        if (skipped > 0) msg += " (" + skipped + " sudah ada)";
+        String msg = Lang.t(a,
+                added + " items added to \"" + al.name + "\"" + (skipped > 0 ? " (" + skipped + " already present)" : ""),
+                added + " item ditambahkan ke \"" + al.name + "\"" + (skipped > 0 ? " (" + skipped + " sudah ada)" : ""));
         Toast.makeText(a, msg, Toast.LENGTH_LONG).show();
         if (done != null) done.run();
     }

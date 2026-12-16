@@ -23,17 +23,17 @@
 
         <activity
             android:name=".FolderBrowserActivity"
-            android:label="Pilih Folder" />
+            android:label="Browse Folders" />
 
         <activity android:name=".MediaGridActivity" />
 
         <activity
             android:name=".PickerActivity"
-            android:label="Pilih Media" />
+            android:label="Select Media" />
 
         <activity
             android:name=".AlbumListActivity"
-            android:label="Album" />
+            android:label="Albums" />
 
         <activity
             android:name=".ViewerActivity"

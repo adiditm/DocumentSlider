@@ -135,7 +135,7 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setPadding(dp(10), dp(8), dp(10), dp(8));
 
-        Button addBtn = UiStyle.styledBtn(this, "Tambah media", R.drawable.ic_add, UiStyle.PRIMARY, Color.WHITE, 0);
+        Button addBtn = UiStyle.styledBtn(this, Lang.t(this, "Add media", "Tambah media"), R.drawable.ic_add, UiStyle.PRIMARY, Color.WHITE, 0);
         addBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -144,7 +144,7 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
         });
         row.addView(addBtn, pillLp());
 
-        reorderBtn = UiStyle.styledBtn(this, "Atur urutan", R.drawable.ic_reorder, UiStyle.AMBER_SOFT, UiStyle.AMBER_DARK, 0);
+        reorderBtn = UiStyle.styledBtn(this, Lang.t(this, "Reorder", "Atur urutan"), R.drawable.ic_reorder, UiStyle.AMBER_SOFT, UiStyle.AMBER_DARK, 0);
         reorderBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -153,7 +153,7 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
         });
         row.addView(reorderBtn, pillLp());
 
-        Button renameBtn = UiStyle.styledBtn(this, "Ganti nama", R.drawable.ic_edit, UiStyle.BLUE_SOFT, UiStyle.BLUE, 0);
+        Button renameBtn = UiStyle.styledBtn(this, Lang.t(this, "Rename", "Ganti nama"), R.drawable.ic_edit, UiStyle.BLUE_SOFT, UiStyle.BLUE, 0);
         renameBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -162,7 +162,7 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
         });
         row.addView(renameBtn, pillLp());
 
-        Button delBtn = UiStyle.styledBtn(this, "Hapus album", R.drawable.ic_delete, UiStyle.DANGER_SOFT, UiStyle.DANGER, 0);
+        Button delBtn = UiStyle.styledBtn(this, Lang.t(this, "Delete album", "Hapus album"), R.drawable.ic_delete, UiStyle.DANGER_SOFT, UiStyle.DANGER, 0);
         delBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -183,7 +183,7 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setPadding(dp(10), dp(2), dp(10), dp(8));
 
-        sortBtn = UiStyle.styledBtn(this, "Urutan A–Z", R.drawable.ic_sort, UiStyle.BLUE_SOFT, UiStyle.BLUE, 0);
+        sortBtn = UiStyle.styledBtn(this, Lang.t(this, "Sort A–Z", "Urutan A–Z"), R.drawable.ic_sort, UiStyle.BLUE_SOFT, UiStyle.BLUE, 0);
         sortBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -192,7 +192,7 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
         });
         row.addView(sortBtn, pillLp());
 
-        Button selBtn = UiStyle.styledBtn(this, "Pilih", R.drawable.ic_select_all, UiStyle.TEAL_SOFT, UiStyle.PRIMARY, 0);
+        Button selBtn = UiStyle.styledBtn(this, Lang.t(this, "Select", "Pilih"), R.drawable.ic_select_all, UiStyle.TEAL_SOFT, UiStyle.PRIMARY, 0);
         selBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -201,7 +201,7 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
         });
         row.addView(selBtn, pillLp());
 
-        Button toAlbumBtn = UiStyle.styledBtn(this, "Semua ke album", R.drawable.ic_album, UiStyle.PURPLE_SOFT, UiStyle.PURPLE, 0);
+        Button toAlbumBtn = UiStyle.styledBtn(this, Lang.t(this, "All to album", "Semua ke album"), R.drawable.ic_album, UiStyle.PURPLE_SOFT, UiStyle.PURPLE, 0);
         toAlbumBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -231,10 +231,11 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
     private void updateTitle() {
         if (albumMode) {
             AlbumStore.Album a = AlbumStore.get(this).find(albumId);
-            String n = a == null ? "Album" : a.name;
-            setTitle(reorderMode ? n + "  — mode urut" : n);
+            String n = a == null ? Lang.t(this, "Album", "Album") : a.name;
+            setTitle(reorderMode ? n + Lang.t(this, "  — reorder mode", "  — mode urut") : n);
         } else {
-            setTitle(folder == null ? "Folder" : (folder.getName().isEmpty() ? folder.getPath() : folder.getName()));
+            setTitle(folder == null ? Lang.t(this, "Folder", "Folder")
+                    : (folder.getName().isEmpty() ? folder.getPath() : folder.getName()));
         }
     }
 
@@ -284,9 +285,16 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
         progress.setVisibility(View.GONE);
         if (items.isEmpty()) {
             empty.setText(albumMode
-                    ? "Album masih kosong.\nPilih menu \"Tambah media\" untuk mengisinya."
-                    : allItems.isEmpty() ? "Tidak ada gambar, PDF, atau dokumen Word di folder ini."
-                    : "Tidak ada file yang cocok dengan filter.\nAktifkan Gambar / PDF / Dokumen di atas.");
+                    ? Lang.t(this,
+                    "Album is empty.\nTap \"Add media\" to add files.",
+                    "Album masih kosong.\nPilih menu \"Tambah media\" untuk mengisinya.")
+                    : allItems.isEmpty()
+                    ? Lang.t(this,
+                    "No images, PDFs, or Word documents in this folder.",
+                    "Tidak ada gambar, PDF, atau dokumen Word di folder ini.")
+                    : Lang.t(this,
+                    "No files match the filter.\nEnable Images / PDF / Documents above.",
+                    "Tidak ada file yang cocok dengan filter.\nAktifkan Gambar / PDF / Dokumen di atas."));
             empty.setVisibility(View.VISIBLE);
         } else {
             empty.setVisibility(View.GONE);
@@ -295,7 +303,8 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
     }
 
     private String titleBase() {
-        return folder == null ? "Folder" : (folder.getName().isEmpty() ? folder.getPath() : folder.getName());
+        return folder == null ? Lang.t(this, "Folder", "Folder")
+                : (folder.getName().isEmpty() ? folder.getPath() : folder.getName());
     }
 
     // ---------------------------------------------------------------- clicks
@@ -326,7 +335,7 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
         if (!adapter.selected.remove(it.uri)) adapter.selected.add(it.uri);
         adapter.notifyDataSetChanged();
         if (actionMode != null) {
-            actionMode.setTitle(adapter.selected.size() + " dipilih");
+            actionMode.setTitle(adapter.selected.size() + " " + Lang.t(this, "selected", "dipilih"));
         }
     }
 
@@ -337,11 +346,12 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
         actionMode = startSupportActionMode(new ActionMode.Callback() {
             @Override
             public boolean onCreateActionMode(ActionMode m, Menu menu) {
-                menu.add(0, 1, 0, albumMode ? "Keluarkan" : "Ke album")
+                menu.add(0, 1, 0, albumMode ? Lang.t(MediaGridActivity.this, "Remove", "Keluarkan")
+                                : Lang.t(MediaGridActivity.this, "To album", "Ke album"))
                         .setIcon(UiStyle.tintedIcon(MediaGridActivity.this,
                                 albumMode ? R.drawable.ic_delete : R.drawable.ic_album, Color.WHITE, 22))
                         .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
-                menu.add(0, 2, 1, "Pilih semua")
+                menu.add(0, 2, 1, Lang.t(MediaGridActivity.this, "Select all", "Pilih semua"))
                         .setIcon(UiStyle.tintedIcon(MediaGridActivity.this, R.drawable.ic_select_all, Color.WHITE, 22))
                         .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
                 return true;
@@ -357,10 +367,12 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
                 if (mi.getItemId() == 2) {
                     for (MediaItem it : items) adapter.selected.add(it.uri);
                     adapter.notifyDataSetChanged();
-                    m.setTitle(adapter.selected.size() + " dipilih");
+                    m.setTitle(adapter.selected.size() + " " + Lang.t(MediaGridActivity.this, "selected", "dipilih"));
                 } else if (mi.getItemId() == 1) {
                     if (adapter.selected.isEmpty()) {
-                        Toast.makeText(MediaGridActivity.this, "Belum ada yang dipilih", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(MediaGridActivity.this,
+                                Lang.t(MediaGridActivity.this, "Nothing selected yet", "Belum ada yang dipilih"),
+                                Toast.LENGTH_SHORT).show();
                     } else if (albumMode) {
                         removeSelected();
                     } else {
@@ -383,7 +395,7 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
                 adapter.notifyDataSetChanged();
             }
         });
-        if (actionMode != null) actionMode.setTitle("0 dipilih");
+        if (actionMode != null) actionMode.setTitle("0 " + Lang.t(this, "selected", "dipilih"));
     }
 
     private List<MediaItem> selectedItems() {
@@ -395,8 +407,10 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
     private void removeSelected() {
         final int n = adapter.selected.size();
         new AlertDialog.Builder(this)
-                .setMessage("Keluarkan " + n + " item dari album? (File asli tidak dihapus)")
-                .setPositiveButton("Keluarkan", new DialogInterface.OnClickListener() {
+                .setMessage(Lang.t(this,
+                        "Remove " + n + " items from album? (Original files are not deleted)",
+                        "Keluarkan " + n + " item dari album? (File asli tidak dihapus)"))
+                .setPositiveButton(Lang.t(this, "Remove", "Keluarkan"), new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface d, int w) {
                         List<MediaItem> keep = new ArrayList<>();
@@ -406,7 +420,7 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
                         load();
                     }
                 })
-                .setNegativeButton("Batal", null)
+                .setNegativeButton(Lang.t(this, "Cancel", "Batal"), null)
                 .show();
     }
 
@@ -452,8 +466,13 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
         final int last = items.size() - 1;
         new AlertDialog.Builder(this)
                 .setTitle("#" + (pos + 1) + "  " + items.get(pos).name)
-                .setItems(new String[]{"Pindah ke awal", "Pindah ke akhir", "Naik satu", "Turun satu",
-                        "Pindah ke nomor…"}, new DialogInterface.OnClickListener() {
+                .setItems(new String[]{
+                        Lang.t(this, "Move to start", "Pindah ke awal"),
+                        Lang.t(this, "Move to end", "Pindah ke akhir"),
+                        Lang.t(this, "Move up one", "Naik satu"),
+                        Lang.t(this, "Move down one", "Turun satu"),
+                        Lang.t(this, "Move to number…", "Pindah ke nomor…")
+                }, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface d, int which) {
                         switch (which) {
@@ -482,20 +501,20 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
         et.setInputType(InputType.TYPE_CLASS_NUMBER);
         et.setHint("1 - " + items.size());
         new AlertDialog.Builder(this)
-                .setTitle("Pindah ke nomor")
+                .setTitle(Lang.t(this, "Move to number", "Pindah ke nomor"))
                 .setView(et)
-                .setPositiveButton("Pindah", new DialogInterface.OnClickListener() {
+                .setPositiveButton(Lang.t(this, "Move", "Pindah"), new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface d, int w) {
                         try {
                             int n = Integer.parseInt(et.getText().toString().trim());
                             moveTo(pos, Math.max(0, Math.min(items.size() - 1, n - 1)));
                         } catch (NumberFormatException e) {
-                            Toast.makeText(MediaGridActivity.this, "Nomor tidak valid", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(MediaGridActivity.this, Lang.t(MediaGridActivity.this, "Invalid number", "Nomor tidak valid"), Toast.LENGTH_SHORT).show();
                         }
                     }
                 })
-                .setNegativeButton("Batal", null)
+                .setNegativeButton(Lang.t(this, "Cancel", "Batal"), null)
                 .show();
     }
 
@@ -512,23 +531,23 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         if (albumMode) {
-            menu.add(0, 10, 0, "Tambah media")
+            menu.add(0, 10, 0, Lang.t(this, "Add media", "Tambah media"))
                     .setIcon(UiStyle.tintedIcon(this, R.drawable.ic_add, Color.WHITE, 22))
                     .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
-            menu.add(0, 11, 1, "Atur urutan")
+            menu.add(0, 11, 1, Lang.t(this, "Reorder", "Atur urutan"))
                     .setIcon(UiStyle.tintedIcon(this, R.drawable.ic_reorder, Color.WHITE, 22))
                     .setCheckable(true).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
-            menu.add(0, 12, 2, "Ganti nama")
+            menu.add(0, 12, 2, Lang.t(this, "Rename", "Ganti nama"))
                     .setIcon(UiStyle.tintedIcon(this, R.drawable.ic_edit, UiStyle.BLUE, 20))
                     .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
-            menu.add(0, 13, 3, "Hapus album")
+            menu.add(0, 13, 3, Lang.t(this, "Delete album", "Hapus album"))
                     .setIcon(UiStyle.tintedIcon(this, R.drawable.ic_delete, UiStyle.DANGER, 20))
                     .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
         } else {
-            menu.add(0, 20, 0, "Urutan A–Z / Z–A")
+            menu.add(0, 20, 0, Lang.t(this, "Sort A–Z / Z–A", "Urutan A–Z / Z–A"))
                     .setIcon(UiStyle.tintedIcon(this, R.drawable.ic_sort, Color.WHITE, 22))
                     .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
-            menu.add(0, 21, 1, "Tambah semua ke album")
+            menu.add(0, 21, 1, Lang.t(this, "Add all to album", "Tambah semua ke album"))
                     .setIcon(UiStyle.tintedIcon(this, R.drawable.ic_album, UiStyle.PURPLE, 20))
                     .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
         }
@@ -552,7 +571,9 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
         reorderMode = !reorderMode;
         if (reorderMode) {
             if (actionMode != null) actionMode.finish();
-            Toast.makeText(this, "Tahan lalu geser item untuk memindah. Ketuk item untuk pilihan pindah.",
+            Toast.makeText(this, Lang.t(this,
+                    "Long-press and drag an item to move. Tap an item for move options.",
+                    "Tahan lalu geser item untuk memindah. Ketuk item untuk pilihan pindah."),
                     Toast.LENGTH_LONG).show();
         }
         if (reorderBtn != null) {
@@ -560,7 +581,7 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
                     reorderMode ? UiStyle.EMERALD : UiStyle.AMBER_SOFT, 0, 10));
             reorderBtn.setTextColor(reorderMode ? Color.WHITE : UiStyle.AMBER_DARK);
             UiStyle.setBtnContent(this, reorderBtn,
-                    reorderMode ? "Selesai urut" : "Atur urutan",
+                    reorderMode ? Lang.t(this, "Done", "Selesai urut") : Lang.t(this, "Reorder", "Atur urutan"),
                     reorderMode ? R.drawable.ic_check : R.drawable.ic_reorder,
                     reorderMode ? Color.WHITE : UiStyle.AMBER_DARK, 17);
         }
@@ -571,7 +592,7 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
     private void renameAlbum() {
         final AlbumStore.Album a = AlbumStore.get(this).find(albumId);
         if (a != null) {
-            AlbumUi.askName(this, "Ganti nama album", a.name, new AlbumUi.NameCallback() {
+            AlbumUi.askName(this, Lang.t(this, "Rename album", "Ganti nama album"), a.name, new AlbumUi.NameCallback() {
                 @Override
                 public void onName(String name) {
                     AlbumStore.get(MediaGridActivity.this).rename(albumId, name);
@@ -583,15 +604,17 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
 
     private void deleteAlbum() {
         new AlertDialog.Builder(this)
-                .setMessage("Hapus album ini? (File asli tidak dihapus)")
-                .setPositiveButton("Hapus", new DialogInterface.OnClickListener() {
+                .setMessage(Lang.t(this,
+                        "Delete this album? (Original files are not deleted)",
+                        "Hapus album ini? (File asli tidak dihapus)"))
+                .setPositiveButton(Lang.t(this, "Delete", "Hapus"), new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface d, int w) {
                         AlbumStore.get(MediaGridActivity.this).delete(albumId);
                         finish();
                     }
                 })
-                .setNegativeButton("Batal", null)
+                .setNegativeButton(Lang.t(this, "Cancel", "Batal"), null)
                 .show();
     }
 
@@ -599,10 +622,13 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
         sortDesc = !sortDesc;
         refilter();
         if (sortBtn != null) {
-            UiStyle.setBtnContent(this, sortBtn, sortDesc ? "Urutan Z–A" : "Urutan A–Z",
+            UiStyle.setBtnContent(this, sortBtn,
+                    sortDesc ? Lang.t(this, "Sort Z–A", "Urutan Z–A") : Lang.t(this, "Sort A–Z", "Urutan A–Z"),
                     R.drawable.ic_sort, UiStyle.BLUE, 17);
         }
-        Toast.makeText(this, sortDesc ? "Urut Z–A" : "Urut A–Z", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this,
+                sortDesc ? Lang.t(this, "Sorted Z–A", "Urut Z–A") : Lang.t(this, "Sorted A–Z", "Urut A–Z"),
+                Toast.LENGTH_SHORT).show();
     }
 
     private void addAllToAlbum() {

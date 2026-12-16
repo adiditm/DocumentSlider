@@ -64,7 +64,7 @@ public final class MediaScanner {
     public static Map<File, String> storageRoots(Context c) {
         Map<File, String> roots = new LinkedHashMap<>();
         File primary = Environment.getExternalStorageDirectory();
-        roots.put(primary, "Penyimpanan internal");
+        roots.put(primary, Lang.t(c, "Internal storage", "Penyimpanan internal"));
         if (Build.VERSION.SDK_INT >= 19) {
             File[] dirs = c.getExternalFilesDirs(null);
             if (dirs != null) {
@@ -74,7 +74,7 @@ public final class MediaScanner {
                     int i = p.indexOf("/Android/data");
                     if (i > 0) {
                         File root = new File(p.substring(0, i));
-                        if (!containsPath(roots, root)) roots.put(root, "Kartu SD / USB (" + root.getName() + ")");
+                        if (!containsPath(roots, root)) roots.put(root, Lang.t(c, "SD Card / USB (", "Kartu SD / USB (") + root.getName() + ")");
                     }
                 }
             }
@@ -84,7 +84,7 @@ public final class MediaScanner {
             for (File v : vols) {
                 String n = v.getName();
                 if (n.equals("emulated") || n.equals("self") || !v.isDirectory() || !v.canRead()) continue;
-                if (!containsPath(roots, v)) roots.put(v, "Kartu SD / USB (" + n + ")");
+                if (!containsPath(roots, v)) roots.put(v, Lang.t(c, "SD Card / USB (", "Kartu SD / USB (") + n + ")");
             }
         }
         return roots;

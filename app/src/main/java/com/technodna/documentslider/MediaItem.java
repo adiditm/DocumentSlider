@@ -85,7 +85,7 @@ public final class MediaItem {
         } finally {
             if (cur != null) cur.close();
         }
-        if (name == null) name = u.getLastPathSegment() == null ? "dokumen" : u.getLastPathSegment();
+        if (name == null) name = u.getLastPathSegment() == null ? Lang.t(c, "document", "dokumen") : u.getLastPathSegment();
         String type = null;
         try {
             type = c.getContentResolver().getType(u);
