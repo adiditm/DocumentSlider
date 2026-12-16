@@ -34,9 +34,10 @@ public class DocWebView extends WebView implements AnnotatableView {
             + "function moveDraw(cx,cy){if(!cur)return;var dx=cx-lastPt[0],dy=cy-lastPt[1];if(dx*dx+dy*dy<4)return;var pt=norm(cx,cy);if(!pt)return;cur.p.push(pt);lastPt=[cx,cy];var d=dims();var nel=makeEl(cur,d);if(curEl&&curEl.parentNode===svg)svg.replaceChild(nel,curEl);else svg.appendChild(nel);curEl=nel;}"
             + "function endDraw(){if(!cur)return;var fin=cur;cur=null;curEl=null;lastPt=null;strokes.push(fin);if(window.AndroidAnn&&window.AndroidAnn.onStroke)window.AndroidAnn.onStroke(JSON.stringify(fin));}"
             + "function cancelDraw(){cur=null;if(curEl&&curEl.parentNode===svg)svg.removeChild(curEl);curEl=null;lastPt=null;}"
-            + "svg.addEventListener('touchstart',function(e){if(!drawMode)return;if(e.touches.length>1){if(cur&&cur.p.length>2)endDraw();else cancelDraw();return;}e.preventDefault();var t=e.touches[0];startDraw(t.clientX,t.clientY);},{passive:false});"
-            + "svg.addEventListener('touchmove',function(e){if(!drawMode||!cur)return;if(e.touches.length>1){cancelDraw();return;}e.preventDefault();var t=e.touches[0];moveDraw(t.clientX,t.clientY);},{passive:false});"
-            + "svg.addEventListener('touchend',function(e){if(!drawMode||!cur)return;e.preventDefault();endDraw();},{passive:false});"
+            + "var __dsOpts=false;try{var __o=Object.defineProperty({},'passive',{get:function(){__dsOpts={passive:false};}});window.addEventListener('__dst',null,__o);}catch(ex){}"
+            + "svg.addEventListener('touchstart',function(e){if(!drawMode)return;if(e.touches.length>1){if(cur&&cur.p.length>2)endDraw();else cancelDraw();return;}e.preventDefault();var t=e.touches[0];startDraw(t.clientX,t.clientY);},__dsOpts);"
+            + "svg.addEventListener('touchmove',function(e){if(!drawMode||!cur)return;if(e.touches.length>1){cancelDraw();return;}e.preventDefault();var t=e.touches[0];moveDraw(t.clientX,t.clientY);},__dsOpts);"
+            + "svg.addEventListener('touchend',function(e){if(!drawMode||!cur)return;e.preventDefault();endDraw();},__dsOpts);"
             + "svg.addEventListener('touchcancel',function(){cancelDraw();});"
             + "window.addEventListener('resize',renderAll);window.addEventListener('load',renderAll);"
             + "if(typeof ResizeObserver!=='undefined'){try{new ResizeObserver(renderAll).observe(document.body);}catch(ex){}}"
@@ -148,7 +149,7 @@ public class DocWebView extends WebView implements AnnotatableView {
     private void evalJs(String js) {
         if (!pageReady) return;
         if (Build.VERSION.SDK_INT >= 19) evaluateJavascript(js, null);
-        else loadUrl("javascript:" + js);
+        else loadUrl("javascript:(function(){" + js + "})();void(0);");
     }
 
     private void pushAllToJs() {

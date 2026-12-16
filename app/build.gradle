@@ -8,16 +8,30 @@ android {
 
     defaultConfig {
         applicationId "com.technodna.documentslider"
-        minSdk 21
         // targetSdk 28 keeps classic file-path storage access working on all Android versions
         targetSdk 28
         versionCode 3
         versionName "1.2.0"
+        vectorDrawables.useSupportLibrary = true
+    }
+
+    flavorDimensions "api"
+    productFlavors {
+        modern {
+            dimension "api"
+            minSdk 21
+        }
+        legacy {
+            dimension "api"
+            minSdk 14
+            versionNameSuffix "-android4"
+        }
     }
 
     buildTypes {
         release {
             minifyEnabled false
+            signingConfig signingConfigs.debug
         }
     }
     compileOptions {
@@ -31,7 +45,12 @@ android {
 }
 
 dependencies {
-    implementation 'androidx.appcompat:appcompat:1.7.1'
-    implementation 'androidx.recyclerview:recyclerview:1.4.0'
-    implementation 'androidx.viewpager2:viewpager2:1.1.0'
+    modernImplementation 'androidx.appcompat:appcompat:1.7.1'
+    modernImplementation 'androidx.recyclerview:recyclerview:1.4.0'
+    modernImplementation 'androidx.viewpager2:viewpager2:1.1.0'
+
+    legacyImplementation 'androidx.appcompat:appcompat:1.6.1'
+    legacyImplementation 'androidx.recyclerview:recyclerview:1.3.2'
+    legacyImplementation 'androidx.viewpager2:viewpager2:1.0.0'
+    legacyImplementation 'com.github.barteksc:pdfium-android:1.9.0'
 }

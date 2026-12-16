@@ -41,7 +41,8 @@ public final class AppBackup {
     }
 
     public static File externalDir() {
-        File docs = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS);
+        String docsType = Build.VERSION.SDK_INT >= 19 ? Environment.DIRECTORY_DOCUMENTS : "Documents";
+        File docs = Environment.getExternalStoragePublicDirectory(docsType);
         return new File(docs, "DocumentSlider");
     }
 
@@ -295,7 +296,9 @@ public final class AppBackup {
             }
             bundle.put("annotations", annObj);
 
-            OutputStream out = c.getContentResolver().openOutputStream(destUri, "wt");
+            OutputStream out = Build.VERSION.SDK_INT >= 19
+                    ? c.getContentResolver().openOutputStream(destUri, "wt")
+                    : c.getContentResolver().openOutputStream(destUri);
             if (out == null) return false;
             try {
                 out.write(bundle.toString(2).getBytes(UTF8));

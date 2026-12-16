@@ -556,7 +556,7 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
                     Toast.LENGTH_LONG).show();
         }
         if (reorderBtn != null) {
-            reorderBtn.setBackground(UiStyle.pillBg(this,
+            UiStyle.setBg(reorderBtn, UiStyle.pillBg(this,
                     reorderMode ? UiStyle.EMERALD : UiStyle.AMBER_SOFT, 0, 10));
             reorderBtn.setTextColor(reorderMode ? Color.WHITE : UiStyle.AMBER_DARK);
             UiStyle.setBtnContent(this, reorderBtn,

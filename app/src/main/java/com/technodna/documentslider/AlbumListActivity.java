@@ -95,7 +95,7 @@ public class AlbumListActivity extends BaseActivity {
                 GradientDrawable pill = new GradientDrawable();
                 pill.setColor(UiStyle.TEAL_SOFT);
                 pill.setCornerRadius(dp(12));
-                countTv.setBackground(pill);
+                UiStyle.setBg(countTv, pill);
                 row.addView(countTv);
 
                 LinearLayout wrap = new LinearLayout(AlbumListActivity.this);

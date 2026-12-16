@@ -7,11 +7,13 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
@@ -355,9 +357,21 @@ public class ViewerActivity extends AppCompatActivity {
         if (annotateBtn != null) annotateBtn.setVisibility(show ? View.VISIBLE : View.GONE);
         updateBottom();
         updateModeBtn();
-        getWindow().getDecorView().setSystemUiVisibility(show ? View.SYSTEM_UI_FLAG_VISIBLE
-                : (View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY));
+        if (Build.VERSION.SDK_INT < 16) {
+            if (show) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+            else getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        }
+        int flags = View.SYSTEM_UI_FLAG_VISIBLE;
+        if (!show) {
+            flags = View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
+            if (Build.VERSION.SDK_INT >= 16) {
+                flags |= View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_STABLE;
+            }
+            if (Build.VERSION.SDK_INT >= 19) {
+                flags |= View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+            }
+        }
+        getWindow().getDecorView().setSystemUiVisibility(flags);
     }
 
     @Override
@@ -511,7 +525,7 @@ public class ViewerActivity extends AppCompatActivity {
         GradientDrawable gd = new GradientDrawable();
         gd.setColor(bgColor);
         gd.setCornerRadius(8 * d);
-        t.setBackground(gd);
+        UiStyle.setBg(t, gd);
         t.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         return t;
@@ -538,7 +552,7 @@ public class ViewerActivity extends AppCompatActivity {
                 GradientDrawable gd = new GradientDrawable();
                 gd.setColor(0xEB059669);
                 gd.setCornerRadius(8 * density);
-                annotateBtn.setBackground(gd);
+                UiStyle.setBg(annotateBtn, gd);
                 UiStyle.setBtnContent(this, annotateBtn, "Anotasi (Aktif)", R.drawable.ic_edit, Color.WHITE, 16);
             } else {
                 annotateBtn.setBackgroundResource(R.drawable.bg_overlay);
@@ -580,7 +594,7 @@ public class ViewerActivity extends AppCompatActivity {
             gd.setColor(col);
             if (sel) gd.setStroke((int) (3 * density), 0xFFFFFFFF);
             else gd.setStroke((int) (1 * density), 0x66FFFFFF);
-            sw.setBackground(gd);
+            UiStyle.setBg(sw, gd);
         }
         if (customColorBtn != null) {
             int bgCol = !isPreset ? penColor : 0xFF334155;
@@ -589,7 +603,7 @@ public class ViewerActivity extends AppCompatActivity {
             gd.setColor(bgCol);
             if (!isPreset) gd.setStroke((int) (3 * density), 0xFFFFFFFF);
             else gd.setStroke((int) (1 * density), 0x66FFFFFF);
-            customColorBtn.setBackground(gd);
+            UiStyle.setBg(customColorBtn, gd);
             double lum = (0.299 * Color.red(bgCol) + 0.587 * Color.green(bgCol) + 0.114 * Color.blue(bgCol));
             int iconCol = lum > 170 ? 0xFF1E293B : Color.WHITE;
             customColorBtn.setImageDrawable(UiStyle.tintedIcon(this, R.drawable.ic_palette, iconCol, 18));
@@ -600,7 +614,7 @@ public class ViewerActivity extends AppCompatActivity {
             GradientDrawable gd = new GradientDrawable();
             gd.setColor(sel ? UiStyle.EMERALD : 0xFF334155);
             gd.setCornerRadius(8 * density);
-            b.setBackground(gd);
+            UiStyle.setBg(b, gd);
         }
     }
 
@@ -630,7 +644,7 @@ public class ViewerActivity extends AppCompatActivity {
                 gd.setColor(c);
                 gd.setCornerRadius(8 * density);
                 gd.setStroke((int) (1 * density), 0x44000000);
-                preview.setBackground(gd);
+                UiStyle.setBg(preview, gd);
                 hexTv.setText(String.format("#%02X%02X%02X", rgb[0], rgb[1], rgb[2]));
             }
         };

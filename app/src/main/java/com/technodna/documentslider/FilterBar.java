@@ -51,7 +51,7 @@ public class FilterBar extends LinearLayout {
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(chipBg);
         bg.setCornerRadius(14 * d);
-        cb.setBackground(bg);
+        UiStyle.setBg(cb, bg);
         cb.setPadding((int) (4 * d), (int) (4 * d), (int) (10 * d), (int) (4 * d));
         LayoutParams lp = new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
         int m = (int) (3 * d);

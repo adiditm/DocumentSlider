@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -16,6 +17,7 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 
+import java.io.File;
 import java.util.concurrent.Callable;
 
 public class MainActivity extends BaseActivity {
@@ -55,7 +57,7 @@ public class MainActivity extends BaseActivity {
                 GradientDrawable.Orientation.TL_BR,
                 new int[]{0xFF00796B, 0xFF155E75});
         heroBg.setCornerRadius(dp(14));
-        hero.setBackground(heroBg);
+        UiStyle.setBg(hero, heroBg);
         hero.setPadding(dp(20), dp(18), dp(20), dp(18));
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -200,23 +202,53 @@ public class MainActivity extends BaseActivity {
                                 });
                                 break;
                             case 2: {
-                                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-                                i.addCategory(Intent.CATEGORY_OPENABLE);
-                                i.setType("application/json");
-                                i.putExtra(Intent.EXTRA_TITLE, "DocumentSlider-backup.json");
-                                try {
-                                    startActivityForResult(i, REQ_EXPORT_BACKUP);
-                                } catch (Exception e) {
-                                    Toast.makeText(MainActivity.this, "Tidak ada pemilih file sistem", Toast.LENGTH_SHORT).show();
+                                if (Build.VERSION.SDK_INT >= 19) {
+                                    Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                                    i.setType("application/json");
+                                    i.putExtra(Intent.EXTRA_TITLE, "DocumentSlider-backup.json");
+                                    try {
+                                        startActivityForResult(i, REQ_EXPORT_BACKUP);
+                                    } catch (Exception e) {
+                                        Toast.makeText(MainActivity.this, "Tidak ada pemilih file sistem", Toast.LENGTH_SHORT).show();
+                                    }
+                                } else {
+                                    withStorage(new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            File dir = AppBackup.externalDir();
+                                            if (!dir.exists()) dir.mkdirs();
+                                            final File out = new File(dir, "DocumentSlider-backup.json");
+                                            Bg.call(new Callable<Boolean>() {
+                                                @Override
+                                                public Boolean call() {
+                                                    return AppBackup.exportToUri(MainActivity.this, Uri.fromFile(out));
+                                                }
+                                            }, new Bg.Callback<Boolean>() {
+                                                @Override
+                                                public void done(Boolean ok) {
+                                                    Toast.makeText(MainActivity.this,
+                                                            Boolean.TRUE.equals(ok)
+                                                                    ? "Cadangan disimpan ke " + out.getAbsolutePath()
+                                                                    : "Gagal menyimpan file cadangan",
+                                                            Toast.LENGTH_LONG).show();
+                                                }
+                                            });
+                                        }
+                                    });
                                 }
                                 break;
                             }
                             case 3: {
-                                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                                Intent i = new Intent(Build.VERSION.SDK_INT >= 19
+                                        ? Intent.ACTION_OPEN_DOCUMENT
+                                        : Intent.ACTION_GET_CONTENT);
                                 i.addCategory(Intent.CATEGORY_OPENABLE);
                                 i.setType("*/*");
                                 try {
-                                    startActivityForResult(i, REQ_IMPORT_BACKUP);
+                                    startActivityForResult(
+                                            Build.VERSION.SDK_INT >= 19 ? i : Intent.createChooser(i, "Pilih file cadangan"),
+                                            REQ_IMPORT_BACKUP);
                                 } catch (Exception e) {
                                     Toast.makeText(MainActivity.this, "Tidak ada pemilih file sistem", Toast.LENGTH_SHORT).show();
                                 }

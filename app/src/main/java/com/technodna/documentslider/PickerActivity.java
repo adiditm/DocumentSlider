@@ -4,6 +4,7 @@ import android.content.ClipData;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.Menu;
@@ -274,9 +275,13 @@ public class PickerActivity extends BaseActivity implements MediaAdapter.Listene
     private void openSystemPicker() {
         Intent i = new Intent(Intent.ACTION_GET_CONTENT);
         i.setType("*/*");
-        i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "application/pdf", "application/msword",
-                "application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
-        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        if (Build.VERSION.SDK_INT >= 19) {
+            i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "application/pdf", "application/msword",
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
+        }
+        if (Build.VERSION.SDK_INT >= 18) {
+            i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        }
         i.addCategory(Intent.CATEGORY_OPENABLE);
         try {
             startActivityForResult(Intent.createChooser(i, "Pilih gambar / PDF / dokumen"), REQ_SYSTEM_PICK);
@@ -425,7 +430,7 @@ public class PickerActivity extends BaseActivity implements MediaAdapter.Listene
             if (p != null) setScope(new File(p));
         } else if (req == REQ_SYSTEM_PICK) {
             List<Uri> uris = new ArrayList<>();
-            ClipData cd = data.getClipData();
+            ClipData cd = Build.VERSION.SDK_INT >= 16 ? data.getClipData() : null;
             if (cd != null) {
                 for (int i = 0; i < cd.getItemCount(); i++) uris.add(cd.getItemAt(i).getUri());
             } else if (data.getData() != null) {

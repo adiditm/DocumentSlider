@@ -2,8 +2,10 @@
 
 Viewer gambar, PDF, dan dokumen Word (.doc/.docx) dengan album buatan sendiri. Ada dua versi:
 
-## Android (5.0+)
-Folder `app/`. Build: `gradlew assembleDebug` -> `app/build/outputs/apk/debug/app-debug.apk`.
+## Android (5.0+ & 4.0+ Legacy)
+Folder `app/` memakai dua *build flavor*:
+- **`modern` (Android 5.0+ / minSdk 21, ringan)**: `gradlew assembleModernRelease` -> `app/build/outputs/apk/modern/release/app-modern-release.apk`
+- **`legacy` (Android 4.0+ / minSdk 14, release terpisah)**: `gradlew assembleLegacyRelease` -> `app/build/outputs/apk/legacy/release/app-legacy-release.apk` (membundel `PdfiumAndroid` untuk render PDF di Android 4.0–4.4 dan memakai `PdfRenderer` bawaan di Android 5.0+).
 - Album, pengaturan, dan anotasi otomatis dicadangkan ke `Documents/DocumentSlider/` agar tetap ada saat uninstall & install ulang; tersedia juga menu **Cadangan & Pulihkan** (ekspor/impor satu file `.json`).
 
 ## Windows 10 / 11 (x64)

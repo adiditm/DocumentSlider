@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
+import android.os.Build;
 import android.util.StateSet;
 import android.view.Gravity;
 import android.view.View;
@@ -12,7 +13,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
 
-import androidx.core.content.ContextCompat;
+import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.graphics.drawable.DrawableCompat;
 
 /** Shared semantic colours, tinted vector icon helpers, and styled pill buttons for Android UI. */
@@ -42,8 +43,14 @@ public final class UiStyle {
         return Math.round(v * c.getResources().getDisplayMetrics().density);
     }
 
+    @SuppressWarnings("deprecation")
+    public static void setBg(View v, Drawable d) {
+        if (Build.VERSION.SDK_INT >= 16) v.setBackground(d);
+        else v.setBackgroundDrawable(d);
+    }
+
     public static Drawable tintedIcon(Context c, int resId, int color, int sizeDp) {
-        Drawable raw = ContextCompat.getDrawable(c, resId);
+        Drawable raw = AppCompatResources.getDrawable(c, resId);
         if (raw == null) return null;
         Drawable d = DrawableCompat.wrap(raw.mutate());
         DrawableCompat.setTint(d, color);
@@ -82,7 +89,7 @@ public final class UiStyle {
         b.setAllCaps(false);
         b.setTextSize(13.5f);
         b.setTextColor(fgColor);
-        b.setBackground(pillBg(c, bgColor, strokeColor, 10));
+        setBg(b, pillBg(c, bgColor, strokeColor, 10));
         b.setPadding(dp(c, 12), dp(c, 8), dp(c, 14), dp(c, 8));
         b.setMinHeight(0);
         b.setMinimumHeight(0);
@@ -104,7 +111,7 @@ public final class UiStyle {
         GradientDrawable gd = new GradientDrawable();
         gd.setColor(bgColor);
         gd.setCornerRadius(dp(c, 12));
-        box.setBackground(gd);
+        setBg(box, gd);
         ImageView iv = new ImageView(c);
         iv.setImageDrawable(tintedIcon(c, iconRes, fgColor, iconDp));
         int sz = dp(c, iconDp);
