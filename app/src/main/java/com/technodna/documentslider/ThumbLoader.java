@@ -110,6 +110,12 @@ public final class ThumbLoader {
      * Retries with a coarser sample size on OutOfMemoryError.
      */
     public static Bitmap decode(Context c, Uri uri, int maxSide, boolean thumb) {
+        // never exceed the GPU texture limit of older devices (2048), or the image draws as nothing
+        return decodeWithLimit(c, uri, maxSide, PdfDoc.MAX_EDGE, thumb);
+    }
+
+    /** Decodes an image bounded by {@code maxEdgeLimit} on its longer edge, applying EXIF orientation. */
+    public static Bitmap decodeWithLimit(Context c, Uri uri, int maxSide, int maxEdgeLimit, boolean thumb) {
         try {
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inJustDecodeBounds = true;
@@ -124,8 +130,7 @@ public final class ThumbLoader {
             if (w <= 0 || h <= 0) return null;
             int sample = 1;
             while (w / (sample * 2) >= maxSide && h / (sample * 2) >= maxSide) sample *= 2;
-            // never exceed the GPU texture limit of older devices (2048), or the image draws as nothing
-            while (Math.max(w, h) / sample > PdfDoc.MAX_EDGE) sample *= 2;
+            while (Math.max(w, h) / sample > maxEdgeLimit) sample *= 2;
 
             Bitmap bmp = null;
             for (int attempt = 0; attempt < 3 && bmp == null; attempt++) {
@@ -149,7 +154,7 @@ public final class ThumbLoader {
         }
     }
 
-    private static Bitmap applyExif(Uri uri, Bitmap bmp) {
+    public static Bitmap applyExif(Uri uri, Bitmap bmp) {
         if (!"file".equals(uri.getScheme()) || uri.getPath() == null) return bmp;
         try {
             ExifInterface exif = new ExifInterface(uri.getPath());

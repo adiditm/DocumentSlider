@@ -8,6 +8,8 @@ Located in `app/` with two build flavors (bilingual **English / Indonesian** UI,
   `./gradlew assembleModernRelease` -> `app/build/outputs/apk/modern/release/app-modern-release.apk`
 - **`legacy` (Android 4.0+ / minSdk 14, separate release)**:
   `./gradlew assembleLegacyRelease` -> `app/build/outputs/apk/legacy/release/app-legacy-release.apk` (bundles `PdfiumAndroid` for PDF rendering on Android 4.0–4.4 and uses built-in `PdfRenderer` on Android 5.0+).
+- **Landscape full-width & scrollable viewer**: rotating to landscape fits images and PDF slides to full width with smooth vertical scrolling/fling, while portrait keeps fit-to-screen framing.
+- **Photo Document**: photograph sheet music or printed documents from Home or inside any Album, trim margins or adjust 4 corners with a live magnifier loupe, save to `DCIM/Camera`, and view or add directly to albums.
 - Albums, settings (language, PDF mode, filters, pen color & width), and annotations are automatically backed up to `Documents/DocumentSlider/` to survive uninstall & reinstall; **Backup & Restore** also supports manual JSON export/import.
 
 ## Windows 10 / 11 (x64)

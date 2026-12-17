@@ -144,6 +144,22 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
         });
         row.addView(addBtn, pillLp());
 
+        Button photoBtn = UiStyle.styledBtn(this, Lang.t(this, "Photo", "Foto"), R.drawable.ic_camera, UiStyle.TEAL_SOFT, UiStyle.PRIMARY, 0);
+        photoBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                withStorage(new Runnable() {
+                    @Override
+                    public void run() {
+                        Intent i = new Intent(MediaGridActivity.this, DocumentScanActivity.class);
+                        i.putExtra(DocumentScanActivity.EXTRA_ALBUM_ID, albumId);
+                        startActivity(i);
+                    }
+                });
+            }
+        });
+        row.addView(photoBtn, pillLp());
+
         reorderBtn = UiStyle.styledBtn(this, Lang.t(this, "Reorder", "Atur urutan"), R.drawable.ic_reorder, UiStyle.AMBER_SOFT, UiStyle.AMBER_DARK, 0);
         reorderBtn.setOnClickListener(new View.OnClickListener() {
             @Override

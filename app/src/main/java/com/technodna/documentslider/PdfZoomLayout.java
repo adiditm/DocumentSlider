@@ -317,7 +317,14 @@ public class PdfZoomLayout extends FrameLayout implements AnnotatableView {
     @Override
     protected void onSizeChanged(int w, int h, int ow, int oh) {
         super.onSizeChanged(w, h, ow, oh);
-        if (w != ow) applyWidth(panX);
+        if (w != ow && w > 0) {
+            post(new Runnable() {
+                @Override
+                public void run() {
+                    if (getWidth() > 0) applyWidth(panX);
+                }
+            });
+        }
     }
 
     private void reportPage() {

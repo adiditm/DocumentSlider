@@ -190,6 +190,22 @@ public class MainActivity extends BaseActivity {
                     }
                 }));
 
+        root.addView(card(R.drawable.ic_camera, UiStyle.TEAL_SOFT, UiStyle.PRIMARY,
+                Lang.t(this, "Photo Document", "Foto Dokumen"),
+                Lang.t(this, "Photograph sheet music or documents, crop out margins, save to Camera & add to albums.",
+                        "Foto partitur atau dokumen, potong sisa pinggiran, simpan ke folder Kamera & masukkan ke album."),
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        withStorage(new Runnable() {
+                            @Override
+                            public void run() {
+                                startActivity(new Intent(MainActivity.this, DocumentScanActivity.class));
+                            }
+                        });
+                    }
+                }));
+
         View backupCard = card(R.drawable.ic_backup, UiStyle.EMERALD_SOFT, UiStyle.EMERALD,
                 Lang.t(this, "Backup & Restore", "Cadangan & Pulihkan"),
                 Lang.t(this, "Keep albums, settings & annotations safe across reinstalls.",

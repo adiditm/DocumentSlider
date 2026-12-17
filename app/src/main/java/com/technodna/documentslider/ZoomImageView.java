@@ -7,10 +7,12 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.widget.ImageView;
+import android.widget.OverScroller;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,6 +29,8 @@ public class ZoomImageView extends ImageView implements AnnotatableView {
     private float baseScale = 1f;
     private final ScaleGestureDetector scaleDetector;
     private final GestureDetector gestureDetector;
+    private final OverScroller scroller;
+    private float lastFocusX, lastFocusY;
     private Runnable tapListener;
 
     private final Paint annPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -44,11 +48,15 @@ public class ZoomImageView extends ImageView implements AnnotatableView {
     public ZoomImageView(Context c) {
         super(c);
         setScaleType(ScaleType.MATRIX);
+        scroller = new OverScroller(c);
         annPaint.setStrokeCap(Paint.Cap.ROUND);
         annPaint.setStrokeJoin(Paint.Join.ROUND);
         scaleDetector = new ScaleGestureDetector(c, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
             @Override
             public boolean onScaleBegin(ScaleGestureDetector d) {
+                scroller.forceFinished(true);
+                lastFocusX = d.getFocusX();
+                lastFocusY = d.getFocusY();
                 disallow(true);
                 return true;
             }
@@ -58,30 +66,72 @@ public class ZoomImageView extends ImageView implements AnnotatableView {
                 float cur = scale();
                 float target = Math.max(baseScale * 0.95f, Math.min(baseScale * MAX_ZOOM, cur * d.getScaleFactor()));
                 float f = target / cur;
-                matrix.postScale(f, f, d.getFocusX(), d.getFocusY());
+                float fx = d.getFocusX(), fy = d.getFocusY();
+                matrix.postScale(f, f, fx, fy);
+                matrix.postTranslate(fx - lastFocusX, fy - lastFocusY);
+                lastFocusX = fx;
+                lastFocusY = fy;
                 clampAndApply();
                 return true;
             }
 
             @Override
             public void onScaleEnd(ScaleGestureDetector d) {
-                if (scale() < baseScale) fit();
+                float cur = scale();
+                if (cur < baseScale) {
+                    float f = baseScale / cur;
+                    matrix.postScale(f, f, getWidth() / 2f, getHeight() / 2f);
+                    clampAndApply();
+                }
             }
         });
         gestureDetector = new GestureDetector(c, new GestureDetector.SimpleOnGestureListener() {
             @Override
             public boolean onDown(MotionEvent e) {
+                if (!scroller.isFinished()) scroller.forceFinished(true);
                 return true;
             }
 
             @Override
             public boolean onScroll(MotionEvent e1, MotionEvent e2, float dx, float dy) {
-                if (scaleDetector.isInProgress() || !isZoomed()) return false;
+                if (scaleDetector.isInProgress()) return false;
+                RectF r = displayRect();
+                boolean canX = canScrollX(r), canY = canScrollY(r);
+                if (!canX && !canY) return false;
+                if (!canX) {
+                    if (Math.abs(dx) > Math.abs(dy)) {
+                        disallow(false);
+                        return false;
+                    }
+                    disallow(true);
+                    matrix.postTranslate(0f, -dy);
+                    clampAndApply();
+                    return true;
+                }
                 matrix.postTranslate(-dx, -dy);
                 clampAndApply();
-                RectF r = displayRect();
+                r = displayRect();
                 boolean atEdge = (dx > 0 && r.right <= getWidth() + 1) || (dx < 0 && r.left >= -1);
                 disallow(!atEdge);
+                return true;
+            }
+
+            @Override
+            public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) {
+                if (scaleDetector.isInProgress()) return false;
+                RectF r = displayRect();
+                boolean canX = canScrollX(r), canY = canScrollY(r);
+                if (!canX && !canY) return false;
+                if (!canX && Math.abs(vx) > Math.abs(vy)) return false;
+                int vw = getWidth(), vh = getHeight();
+                int sx = Math.round(r.left), sy = Math.round(r.top);
+                int minX = canX ? Math.round(vw - r.width()) : sx;
+                int maxX = canX ? 0 : sx;
+                int minY = canY ? Math.round(vh - r.height()) : sy;
+                int maxY = canY ? 0 : sy;
+                scroller.forceFinished(true);
+                scroller.fling(sx, sy, canX ? Math.round(vx) : 0, canY ? Math.round(vy) : 0, minX, maxX, minY, maxY);
+                postInvalidateCompat();
                 return true;
             }
 
@@ -176,6 +226,31 @@ public class ZoomImageView extends ImageView implements AnnotatableView {
         return scale() > baseScale * 1.02f;
     }
 
+    private boolean canScrollX(RectF r) {
+        return r.width() > getWidth() + 1f;
+    }
+
+    private boolean canScrollY(RectF r) {
+        return r.height() > getHeight() + 1f;
+    }
+
+    private void postInvalidateCompat() {
+        if (Build.VERSION.SDK_INT >= 16) postInvalidateOnAnimation();
+        else postInvalidate();
+    }
+
+    @Override
+    public void computeScroll() {
+        if (scroller.computeScrollOffset()) {
+            RectF r = displayRect();
+            if (!r.isEmpty()) {
+                matrix.postTranslate(scroller.getCurrX() - r.left, scroller.getCurrY() - r.top);
+                clampAndApply();
+            }
+            postInvalidateCompat();
+        }
+    }
+
     private RectF displayRect() {
         Drawable d = getDrawable();
         if (d == null) {
@@ -201,16 +276,25 @@ public class ZoomImageView extends ImageView implements AnnotatableView {
         setImageMatrix(matrix);
     }
 
-    /** Fit the whole image inside the view. */
+    /**
+     * Fit the image to the view: in portrait fit completely inside the screen;
+     * in landscape fit full width and start at the top so tall documents can scroll vertically.
+     */
     public void fit() {
+        scroller.forceFinished(true);
         Drawable d = getDrawable();
         int vw = getWidth(), vh = getHeight();
         if (d == null || vw == 0 || vh == 0 || d.getIntrinsicWidth() <= 0) return;
         float dw = d.getIntrinsicWidth(), dh = d.getIntrinsicHeight();
-        baseScale = Math.min(vw / dw, vh / dh);
+        boolean landscape = vw > vh;
+        baseScale = landscape ? (vw / dw) : Math.min(vw / dw, vh / dh);
+        float scaledW = dw * baseScale;
+        float scaledH = dh * baseScale;
+        float tx = (vw - scaledW) / 2f;
+        float ty = (landscape && scaledH > vh) ? 0f : (vh - scaledH) / 2f;
         matrix.reset();
         matrix.postScale(baseScale, baseScale);
-        matrix.postTranslate((vw - dw * baseScale) / 2f, (vh - dh * baseScale) / 2f);
+        matrix.postTranslate(tx, ty);
         setImageMatrix(matrix);
     }
 
@@ -333,7 +417,7 @@ public class ZoomImageView extends ImageView implements AnnotatableView {
             }
             return true;
         }
-        if (e.getActionMasked() == MotionEvent.ACTION_DOWN && isZoomed()) disallow(true);
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN && canScrollX(displayRect())) disallow(true);
         scaleDetector.onTouchEvent(e);
         gestureDetector.onTouchEvent(e);
         return true;
