@@ -60,6 +60,10 @@ namespace DocumentSlider
             col.Children.Add(Card(Icons.Album, Theme.PurpleSoft, Theme.Purple, "Album",
                 "Kumpulkan gambar, PDF & dokumen dari berbagai folder, atur urutannya sendiri.", main.OpenAlbumList));
 
+            col.Children.Add(Card(Icons.Camera, Theme.PrimarySoft, Theme.Primary, "Foto Dokumen",
+                "Pilih foto partitur atau dokumen, potong sisa pinggiran (4 sudut + kaca pembesar), simpan ke Camera Roll & masukkan ke album.",
+                () => main.OpenPhotoDocument()));
+
             var recentHdr = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 12, 0, 8) };
             recentHdr.Children.Add(Icons.Make(Icons.FolderOpen, 16, Theme.Primary));
             recentHdr.Children.Add(new TextBlock

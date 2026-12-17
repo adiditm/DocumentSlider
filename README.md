@@ -25,6 +25,8 @@ dotnet publish -c Release -r win-x64 --self-contained true -o ..\publish ^
 - Data (albums, settings) is stored in `%APPDATA%\DocumentSlider`.
 - Command-line arguments: `DocumentSlider.exe <file or folder>`, `--picker`, `--albums`, `--album=NAME`.
 - Supports Windows Explorer integration: right-click a file -> Open with -> `DocumentSlider.exe`.
+- **Landscape full-width & scrollable image viewer**: in a wide (landscape) window, images taller than the window fit to full width and scroll vertically (mouse wheel / drag; `Ctrl` + wheel to zoom), while a portrait window keeps fit-to-window framing.
+- **Photo Document** (Home card, or the **Foto dokumen** button inside any Album): pick photos of sheet music or printed documents, trim margins or adjust 4 corners / 4 edges with a live magnifier loupe (perspective-corrected), rotate 90°, save to `Pictures\Camera Roll`, then view or add directly to albums. Photos can also be dragged into the screen.
 
 ## Shared Features
 - Browse any folder as a thumbnail grid (natural name sort) or search across storage with **Image / PDF / Document** filters and folder scope narrowing.

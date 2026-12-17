@@ -22,6 +22,12 @@ namespace DocumentSlider
             return Load(path, MaxViewEdge, false);
         }
 
+        /// <summary>Full image (EXIF-oriented) whose longer edge is at most <paramref name="maxEdge"/> px.</summary>
+        public static BitmapSource LoadLimited(string path, int maxEdge)
+        {
+            return Load(path, maxEdge, false);
+        }
+
         static BitmapSource Load(string path, int limit, bool shorterSide)
         {
             int w, h, orient;

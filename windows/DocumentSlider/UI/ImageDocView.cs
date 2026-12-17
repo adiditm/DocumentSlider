@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -25,11 +25,11 @@ namespace DocumentSlider
         };
         readonly MatrixTransform tf = new MatrixTransform();
         double z = 1, tx, ty;
-        bool released, dragging;
+        bool released, dragging, atFit = true;
         Point dragFrom;
         double dragTx, dragTy;
 
-        public override bool CanSwipe => !Annotating && z <= 1.01;
+        public override bool CanSwipe => !Annotating && !CanScrollX();
 
         public ImageDocView()
         {
@@ -43,7 +43,11 @@ namespace DocumentSlider
             Children.Add(img);
             Children.Add(overlay);
             Children.Add(msg);
-            SizeChanged += (s, e) => { Apply(); overlay.Refresh(); };
+            SizeChanged += (s, e) =>
+            {
+                if (atFit) ZoomReset(); else Apply();
+                overlay.Refresh();
+            };
             MouseWheel += OnWheel;
             MouseLeftButtonDown += OnDown;
             MouseMove += OnMove;
@@ -65,7 +69,7 @@ namespace DocumentSlider
 
         public override async void Open(MediaItem item)
         {
-            msg.Text = "Memuat…";
+            msg.Text = "Memuatâ€¦";
             overlay.Bind(AnnotationStore.KeyOf(item.Path), 0);
             try
             {
@@ -73,6 +77,7 @@ namespace DocumentSlider
                 if (released) return;
                 img.Source = bmp;
                 msg.Visibility = Visibility.Collapsed;
+                ZoomReset();
                 overlay.Refresh();
             }
             catch (Exception ex)
@@ -102,9 +107,41 @@ namespace DocumentSlider
         public override bool ClearAnnotations() => overlay.Clear();
         public override bool HasAnnotations() => overlay.HasStrokes();
 
+        // ---- zoom / pan model
+        // z is the zoom relative to the "Uniform" fit (the whole image inside the view).
+        // In a landscape window (wider than tall) an image that is taller than the window is shown
+        // full-width instead (z = MinZoom() > 1), starting at the top, and scrolls vertically.
+
+        bool Landscape => ActualWidth > ActualHeight;
+
+        double MinZoom()
+        {
+            Rect r = ComputeImageRect();
+            if (r.IsEmpty || !Landscape) return 1;
+            return r.Width < ActualWidth - 1 ? ActualWidth / r.Width : 1;
+        }
+
+        bool CanScrollX()
+        {
+            Rect r = ComputeImageRect();
+            return !r.IsEmpty && r.Width * z > ActualWidth + 1.5;
+        }
+
+        bool CanScrollY()
+        {
+            Rect r = ComputeImageRect();
+            return !r.IsEmpty && r.Height * z > ActualHeight + 1.5;
+        }
+
         public override void ZoomReset()
         {
-            z = 1; tx = ty = 0;
+            atFit = true;
+            z = MinZoom();
+            Rect r = ComputeImageRect();
+            if (r.IsEmpty) { tx = ty = 0; tf.Matrix = Matrix.Identity; return; }
+            tx = (ActualWidth - r.Width * z) / 2 - r.X * z;
+            // tall content starts at its top edge, otherwise centred
+            ty = r.Height * z > ActualHeight ? -r.Y * z : (ActualHeight - r.Height * z) / 2 - r.Y * z;
             Apply();
         }
 
@@ -115,29 +152,51 @@ namespace DocumentSlider
 
         void ZoomAt(Point c, double factor)
         {
-            double nz = Math.Max(1, Math.Min(24, z * factor));
+            double min = MinZoom();
+            double nz = Math.Max(min, Math.Min(24, z * factor));
             double k = nz / z;
             tx = c.X - (c.X - tx) * k;
             ty = c.Y - (c.Y - ty) * k;
             z = nz;
+            atFit = z <= min + 0.0001;
             Apply();
         }
 
         void Apply()
         {
+            Rect r = ComputeImageRect();
             double w = ActualWidth, h = ActualHeight;
-            if (z <= 1.0001) { z = 1; tx = ty = 0; }
-            else
+            if (r.IsEmpty)
             {
-                tx = Math.Max(w - w * z, Math.Min(0, tx));
-                ty = Math.Max(h - h * z, Math.Min(0, ty));
+                tf.Matrix = Matrix.Identity;
+                return;
             }
+            double min = MinZoom();
+            if (z < min) z = min;
+
+            double cw = r.Width * z, ch = r.Height * z;
+            double left = r.X * z + tx, top = r.Y * z + ty;
+            left = cw <= w ? (w - cw) / 2 : Math.Max(w - cw, Math.Min(0, left));
+            top = ch <= h ? (h - ch) / 2 : Math.Max(h - ch, Math.Min(0, top));
+            tx = left - r.X * z;
+            ty = top - r.Y * z;
+
             tf.Matrix = new Matrix(z, 0, 0, z, tx, ty);
-            Cursor = z > 1 ? Cursors.Hand : Cursors.Arrow;
+            Cursor = (cw > w + 1.5 || ch > h + 1.5) ? Cursors.Hand : Cursors.Arrow;
         }
 
         void OnWheel(object sender, MouseWheelEventArgs e)
         {
+            bool ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
+            // landscape full-width view: the wheel scrolls the page; Ctrl+wheel zooms
+            if (!ctrl && !Annotating && atFit && CanScrollY() && !CanScrollX())
+            {
+                ty += e.Delta * 0.9;
+                atFit = false;
+                Apply();
+                e.Handled = true;
+                return;
+            }
             ZoomAt(e.GetPosition(this), Math.Pow(1.2, e.Delta / 120.0));
             e.Handled = true;
         }
@@ -148,11 +207,11 @@ namespace DocumentSlider
             if (Annotating) return;
             if (e.ClickCount == 2)
             {
-                if (z > 1.01) { z = 1; tx = ty = 0; Apply(); }
+                if (z > MinZoom() + 0.01) ZoomReset();
                 else ZoomAt(e.GetPosition(this), 2.5);
                 return;
             }
-            if (z <= 1.01) return;
+            if (!CanScrollX() && !CanScrollY()) return;
             dragging = true;
             dragFrom = e.GetPosition(this);
             dragTx = tx;
@@ -166,6 +225,7 @@ namespace DocumentSlider
             Point p = e.GetPosition(this);
             tx = dragTx + (p.X - dragFrom.X);
             ty = dragTy + (p.Y - dragFrom.Y);
+            atFit = false;
             Apply();
         }
 

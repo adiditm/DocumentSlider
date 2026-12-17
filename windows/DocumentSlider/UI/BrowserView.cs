@@ -143,6 +143,7 @@ namespace DocumentSlider
 
                 case BrowserMode.Album:
                     row1.Children.Add(Theme.IconBtn(Icons.Add, "Tambah media", Theme.BtnPrimary, AddMedia, "Cari gambar / PDF / dokumen dan masukkan ke album"));
+                    row1.Children.Add(Theme.IconBtn(Icons.Camera, "Foto dokumen", Theme.BtnSoftTeal, () => main.OpenPhotoDocument(album), "Pilih foto, potong area dokumen, lalu masukkan ke album ini"));
                     row1.Children.Add(Theme.IconBtn(Icons.Play, "Buka dari awal", Theme.BtnSuccess, () => OpenFrom(0)));
                     var row2 = new WrapPanel { Margin = new Thickness(6, 2, 6, 4) };
                     row2.Children.Add(new TextBlock

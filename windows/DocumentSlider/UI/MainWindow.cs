@@ -185,6 +185,14 @@ namespace DocumentSlider
             v.LoadAlbum();
         }
 
+        /// <summary>Photo Document: pick photos, crop the document area and save (optionally straight into <paramref name="album"/>).</summary>
+        public void OpenPhotoDocument(Album album = null)
+        {
+            var v = new PhotoDocView(this, album);
+            Navigate(v);
+            v.Begin();
+        }
+
         public void OpenAlbumList()
         {
             Navigate(new AlbumListView(this));

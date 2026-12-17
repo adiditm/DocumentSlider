@@ -13,6 +13,7 @@ namespace DocumentSlider
         public string PenColor { get; set; } = "#FFE53935";
         public double PenWidth { get; set; } = 0.007;
         public string LastFolder { get; set; }
+        public string LastPhotoFolder { get; set; }
         public List<string> Recent { get; set; } = new List<string>();
         public List<string> ExtraRoots { get; set; } = new List<string>();
     }
