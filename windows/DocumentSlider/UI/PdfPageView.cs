@@ -27,6 +27,7 @@ namespace DocumentSlider
             TextWrapping = TextWrapping.Wrap,
             MaxWidth = 520
         };
+        readonly Grid stage = new Grid();
         readonly MatrixTransform tf = new MatrixTransform();
         readonly DispatcherTimer renderTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
         PdfDocument doc;
@@ -52,11 +53,11 @@ namespace DocumentSlider
             Background = Brushes.Transparent;
             Focusable = true;
             RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
-            img.RenderTransform = tf;
-            overlay.RenderTransform = tf;
+            stage.RenderTransform = tf;
             overlay.GetContentRect = ComputePageRect;
-            Children.Add(img);
-            Children.Add(overlay);
+            stage.Children.Add(img);
+            stage.Children.Add(overlay);
+            Children.Add(stage);
             Children.Add(msg);
             SizeChanged += (s, e) => { Apply(); Schedule(); overlay.Refresh(); };
             MouseWheel += OnWheel;

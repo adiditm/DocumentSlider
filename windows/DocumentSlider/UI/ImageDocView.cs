@@ -23,9 +23,10 @@ namespace DocumentSlider
             TextWrapping = TextWrapping.Wrap,
             MaxWidth = 520
         };
+        readonly Grid stage = new Grid();
         readonly MatrixTransform tf = new MatrixTransform();
         double z = 1, tx, ty;
-        bool released, dragging, atFit = true;
+        bool released, dragging, atFit = true, scrolled;
         Point dragFrom;
         double dragTx, dragTy;
 
@@ -37,17 +38,20 @@ namespace DocumentSlider
             Background = Brushes.Transparent;
             Focusable = true;
             RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
-            img.RenderTransform = tf;
-            overlay.RenderTransform = tf;
+            stage.RenderTransform = tf;
             overlay.GetContentRect = ComputeImageRect;
-            Children.Add(img);
-            Children.Add(overlay);
+            stage.Children.Add(img);
+            stage.Children.Add(overlay);
+            Children.Add(stage);
             Children.Add(msg);
             SizeChanged += (s, e) =>
             {
-                if (atFit) ZoomReset(); else Apply();
+                if (atFit && !scrolled) ZoomReset();
+                else if (atFit) { z = MinZoom(); Apply(); }
+                else Apply();
                 overlay.Refresh();
             };
+            KeyDown += OnKeyDown;
             MouseWheel += OnWheel;
             MouseLeftButtonDown += OnDown;
             MouseMove += OnMove;
@@ -61,7 +65,8 @@ namespace DocumentSlider
             var bmp = img.Source as BitmapSource;
             if (vw < 1 || vh < 1 || bmp == null || bmp.PixelWidth <= 0 || bmp.PixelHeight <= 0)
                 return Rect.Empty;
-            double iw = bmp.PixelWidth, ih = bmp.PixelHeight;
+            double iw = bmp.Width > 0 ? bmp.Width : bmp.PixelWidth;
+            double ih = bmp.Height > 0 ? bmp.Height : bmp.PixelHeight;
             double scale = Math.Min(vw / iw, vh / ih);
             double w = iw * scale, h = ih * scale;
             return new Rect((vw - w) * 0.5, (vh - h) * 0.5, w, h);
@@ -69,7 +74,7 @@ namespace DocumentSlider
 
         public override async void Open(MediaItem item)
         {
-            msg.Text = "Memuatâ€¦";
+            msg.Text = "Memuat\u2026";
             overlay.Bind(AnnotationStore.KeyOf(item.Path), 0);
             try
             {
@@ -136,6 +141,7 @@ namespace DocumentSlider
         public override void ZoomReset()
         {
             atFit = true;
+            scrolled = false;
             z = MinZoom();
             Rect r = ComputeImageRect();
             if (r.IsEmpty) { tx = ty = 0; tf.Matrix = Matrix.Identity; return; }
@@ -153,12 +159,15 @@ namespace DocumentSlider
         void ZoomAt(Point c, double factor)
         {
             double min = MinZoom();
-            double nz = Math.Max(min, Math.Min(24, z * factor));
+            if (z <= 0) z = min;
+            double max = Math.Max(24, min * 6);
+            double nz = Math.Max(min, Math.Min(max, z * factor));
             double k = nz / z;
             tx = c.X - (c.X - tx) * k;
             ty = c.Y - (c.Y - ty) * k;
             z = nz;
             atFit = z <= min + 0.0001;
+            if (!atFit) scrolled = true;
             Apply();
         }
 
@@ -189,16 +198,46 @@ namespace DocumentSlider
         {
             bool ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
             // landscape full-width view: the wheel scrolls the page; Ctrl+wheel zooms
-            if (!ctrl && !Annotating && atFit && CanScrollY() && !CanScrollX())
+            if (!ctrl && CanScrollY() && !CanScrollX())
             {
                 ty += e.Delta * 0.9;
-                atFit = false;
+                scrolled = true;
                 Apply();
                 e.Handled = true;
                 return;
             }
             ZoomAt(e.GetPosition(this), Math.Pow(1.2, e.Delta / 120.0));
             e.Handled = true;
+        }
+
+        void OnKeyDown(object sender, KeyEventArgs e)
+        {
+            if (!CanScrollY()) return;
+            double step = 80;
+            double page = Math.Max(120, ActualHeight * 0.85);
+            switch (e.Key)
+            {
+                case Key.Up:
+                    ty += step; scrolled = true; Apply(); e.Handled = true; break;
+                case Key.Down:
+                    ty -= step; scrolled = true; Apply(); e.Handled = true; break;
+                case Key.PageUp:
+                    ty += page; scrolled = true; Apply(); e.Handled = true; break;
+                case Key.PageDown:
+                    ty -= page; scrolled = true; Apply(); e.Handled = true; break;
+                case Key.Home:
+                    {
+                        Rect r = ComputeImageRect();
+                        if (!r.IsEmpty) ty = -r.Y * z;
+                        scrolled = false; Apply(); e.Handled = true; break;
+                    }
+                case Key.End:
+                    {
+                        Rect r = ComputeImageRect();
+                        if (!r.IsEmpty) ty = ActualHeight - (r.Y + r.Height) * z;
+                        scrolled = true; Apply(); e.Handled = true; break;
+                    }
+            }
         }
 
         void OnDown(object sender, MouseButtonEventArgs e)
@@ -225,7 +264,7 @@ namespace DocumentSlider
             Point p = e.GetPosition(this);
             tx = dragTx + (p.X - dragFrom.X);
             ty = dragTy + (p.Y - dragFrom.Y);
-            atFit = false;
+            scrolled = true;
             Apply();
         }
 
