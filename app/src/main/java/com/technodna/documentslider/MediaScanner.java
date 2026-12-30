@@ -8,6 +8,7 @@ import android.os.Environment;
 import android.provider.MediaStore;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -74,7 +75,9 @@ public final class MediaScanner {
                     int i = p.indexOf("/Android/data");
                     if (i > 0) {
                         File root = new File(p.substring(0, i));
-                        if (!containsPath(roots, root)) roots.put(root, Lang.t(c, "SD Card / USB (", "Kartu SD / USB (") + root.getName() + ")");
+                        if (!containsPath(roots, root) && isValidRemovableRoot(root)) {
+                            roots.put(root, Lang.t(c, "SD Card / USB (", "Kartu SD / USB (") + root.getName() + ")");
+                        }
                     }
                 }
             }
@@ -83,18 +86,67 @@ public final class MediaScanner {
         if (vols != null) {
             for (File v : vols) {
                 String n = v.getName();
-                if (n.equals("emulated") || n.equals("self") || !v.isDirectory() || !v.canRead()) continue;
-                if (!containsPath(roots, v)) roots.put(v, Lang.t(c, "SD Card / USB (", "Kartu SD / USB (") + n + ")");
+                if (n.equals("emulated") || n.equals("self") || n.equals("enc_emulated")) continue;
+                if (!containsPath(roots, v) && isValidRemovableRoot(v)) {
+                    roots.put(v, Lang.t(c, "SD Card / USB (", "Kartu SD / USB (") + n + ")");
+                }
             }
         }
         return roots;
     }
 
     private static boolean containsPath(Map<File, String> roots, File f) {
+        String abs = f.getAbsolutePath();
+        String canon = canonicalPath(f);
         for (File r : roots.keySet()) {
-            if (r.getAbsolutePath().equals(f.getAbsolutePath())) return true;
+            if (r.getAbsolutePath().equals(abs) || canonicalPath(r).equals(canon)) return true;
         }
         return false;
+    }
+
+    private static String canonicalPath(File f) {
+        try {
+            return f.getCanonicalPath();
+        } catch (IOException e) {
+            return f.getAbsolutePath();
+        }
+    }
+
+    private static boolean isSymlink(File f) {
+        try {
+            File parent = f.getParentFile();
+            File canon = parent == null ? f.getCanonicalFile()
+                    : new File(parent.getCanonicalFile(), f.getName());
+            return !canon.getCanonicalFile().equals(canon.getAbsoluteFile());
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private static boolean isValidRemovableRoot(File dir) {
+        if (dir == null || !dir.isDirectory() || !dir.canRead() || isSymlink(dir)) return false;
+        if (Build.VERSION.SDK_INT >= 21 && Environment.isExternalStorageEmulated(dir)) return false;
+        String state = null;
+        if (Build.VERSION.SDK_INT >= 21) {
+            state = Environment.getExternalStorageState(dir);
+        } else if (Build.VERSION.SDK_INT >= 19) {
+            state = Environment.getStorageState(dir);
+        }
+        if (state != null && !Environment.MEDIA_MOUNTED.equals(state)
+                && !Environment.MEDIA_MOUNTED_READ_ONLY.equals(state)
+                && !Environment.MEDIA_UNKNOWN.equals(state)) {
+            return false;
+        }
+        File[] children = dir.listFiles();
+        if (children == null) return false;
+        long total = dir.getTotalSpace();
+        if (total <= 0) return false;
+        if (Environment.MEDIA_UNKNOWN.equals(state) && children.length == 0) {
+            File parent = dir.getParentFile();
+            if (parent != null && total == parent.getTotalSpace()) return false;
+        }
+        return true;
     }
 
     /** All images and PDFs on the device. Uses MediaStore; deep=true additionally walks the file system. */
@@ -137,7 +189,7 @@ public final class MediaScanner {
     }
 
     private static void walk(File dir, int depth, Map<String, MediaItem> out, Set<String> seen) {
-        if (depth > 14) return;
+        if (depth > 14 || !seen.add(canonicalPath(dir))) return;
         File[] files = dir.listFiles();
         if (files == null) return;
         for (File f : files) {
