@@ -65,7 +65,7 @@ namespace DocumentSlider
     /// </summary>
     public sealed class BrowserView : UserControl, IView
     {
-        const int Cell = 172;
+        const int Cell = 216;
         const string Ns = "xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\"";
 
         sealed class FolderEntry
@@ -337,9 +337,9 @@ namespace DocumentSlider
                     "<Image Source=\"{Binding Thumb}\" Stretch=\"UniformToFill\" RenderOptions.BitmapScalingMode=\"HighQuality\"/>" +
                     "<TextBlock Text=\"File tidak ditemukan\" Visibility=\"{Binding MissingVis}\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\" Foreground=\"#555\"/>" +
                     "<StackPanel VerticalAlignment=\"Bottom\">" +
-                    "<Border HorizontalAlignment=\"Left\" Margin=\"5,0,5,3\" Background=\"#E6D97706\" CornerRadius=\"3\" Padding=\"6,1\" Visibility=\"{Binding MarkVis}\">" +
-                    "<TextBlock Text=\"{Binding Mark}\" Foreground=\"White\" FontSize=\"11\" FontWeight=\"SemiBold\" MaxWidth=\"156\" TextTrimming=\"CharacterEllipsis\"/></Border>" +
-                    "<Border Background=\"#99000000\" Padding=\"6,3\"><TextBlock Text=\"{Binding Name}\" Foreground=\"White\" FontSize=\"12\" TextTrimming=\"CharacterEllipsis\"/></Border>" +
+                    "<Border HorizontalAlignment=\"Left\" Margin=\"6,0,6,3\" Background=\"#E6D97706\" CornerRadius=\"3\" Padding=\"6,1\" Visibility=\"{Binding MarkVis}\">" +
+                    "<TextBlock Text=\"{Binding Mark}\" Foreground=\"White\" FontSize=\"11.5\" FontWeight=\"SemiBold\" MaxWidth=\"200\" TextTrimming=\"CharacterEllipsis\"/></Border>" +
+                    "<Border Background=\"#D9111827\" Padding=\"7,5\"><TextBlock Text=\"{Binding Name}\" Foreground=\"White\" FontSize=\"13.5\" FontWeight=\"SemiBold\" TextWrapping=\"Wrap\" MaxHeight=\"40\" TextTrimming=\"CharacterEllipsis\"/></Border>" +
                     "</StackPanel>" +
                     "<Border HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\" Margin=\"5\" Background=\"{Binding BadgeBrush}\" CornerRadius=\"3\" Padding=\"6,1\" Visibility=\"{Binding BadgeVis}\">" +
                     "<TextBlock Text=\"{Binding Badge}\" Foreground=\"White\" FontSize=\"11\" FontWeight=\"Bold\"/></Border>" +
@@ -354,7 +354,7 @@ namespace DocumentSlider
                     "<Grid x:Name=\"root\" Background=\"Transparent\"><ContentPresenter/>" +
                     "<Border x:Name=\"hover\" Background=\"#18000000\" Visibility=\"Collapsed\" IsHitTestVisible=\"False\"/>" +
                     "<Border x:Name=\"sel\" BorderBrush=\"#FFB300\" BorderThickness=\"4\" Visibility=\"Collapsed\" IsHitTestVisible=\"False\"/>" +
-                    "<Border x:Name=\"tick\" HorizontalAlignment=\"Right\" VerticalAlignment=\"Bottom\" Margin=\"0,0,6,26\" Width=\"24\" Height=\"24\" CornerRadius=\"12\" Background=\"#FFB300\" Visibility=\"Collapsed\" IsHitTestVisible=\"False\">" +
+                    "<Border x:Name=\"tick\" HorizontalAlignment=\"Right\" VerticalAlignment=\"Bottom\" Margin=\"0,0,6,48\" Width=\"24\" Height=\"24\" CornerRadius=\"12\" Background=\"#FFB300\" Visibility=\"Collapsed\" IsHitTestVisible=\"False\">" +
                     "<TextBlock Text=\"✓\" Foreground=\"Black\" FontWeight=\"Bold\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\"/></Border></Grid>" +
                     "<ControlTemplate.Triggers>" +
                     "<Trigger Property=\"IsMouseOver\" Value=\"True\"><Setter TargetName=\"hover\" Property=\"Visibility\" Value=\"Visible\"/></Trigger>" +

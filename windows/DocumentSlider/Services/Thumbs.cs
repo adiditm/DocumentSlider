@@ -12,7 +12,7 @@ namespace DocumentSlider
     /// <summary>Thumbnails for the grid: image decode, first PDF page, or a generated tile for Word files.</summary>
     public static class Thumbs
     {
-        public const int Size = 256;
+        public const int Size = 320;
         static readonly SemaphoreSlim Gate = new SemaphoreSlim(3);
         static readonly ConcurrentDictionary<string, ImageSource> Cache = new ConcurrentDictionary<string, ImageSource>();
 

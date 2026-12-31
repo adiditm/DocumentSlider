@@ -215,9 +215,9 @@ public class PickerActivity extends BaseActivity implements MediaAdapter.Listene
 
         FrameLayout mid = new FrameLayout(this);
         RecyclerView rv = new RecyclerView(this);
-        int span = Math.max(2, getResources().getDisplayMetrics().widthPixels / dp(120));
+        int span = Math.max(2, getResources().getDisplayMetrics().widthPixels / dp(165));
         rv.setLayoutManager(new GridLayoutManager(this, span));
-        adapter = new MediaAdapter(shown, 320, this);
+        adapter = new MediaAdapter(shown, 440, this);
         adapter.selectMode = true;
         adapter.enableDoubleTap = openMode;
         rv.setAdapter(adapter);

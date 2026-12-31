@@ -78,11 +78,11 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
 
         FrameLayout root = new FrameLayout(this);
         rv = new RecyclerView(this);
-        int span = Math.max(2, getResources().getDisplayMetrics().widthPixels / dp(130));
+        int span = Math.max(2, getResources().getDisplayMetrics().widthPixels / dp(170));
         rv.setLayoutManager(new GridLayoutManager(this, span));
         rv.setPadding(dp(2), dp(2), dp(2), dp(2));
         rv.setClipToPadding(false);
-        adapter = new MediaAdapter(items, 360, this);
+        adapter = new MediaAdapter(items, 440, this);
         adapter.showNumbers = albumMode;
         adapter.enableDoubleTap = !albumMode;
         rv.setAdapter(adapter);
