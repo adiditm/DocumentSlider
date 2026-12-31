@@ -28,9 +28,12 @@ public class FolderBrowserActivity extends BaseActivity {
     private boolean pickMode;
     private File current; // null = list of storage roots
     private Map<File, String> roots;
+    private final List<File> allEntries = new ArrayList<>();
+    private final List<String> allLabels = new ArrayList<>();
     private final List<File> entries = new ArrayList<>();
     private final List<String> labels = new ArrayList<>();
     private ArrayAdapter<String> adapter;
+    private SearchBox searchBox;
     private TextView pathView;
     private Button openBtn;
     private int token;
@@ -46,6 +49,8 @@ public class FolderBrowserActivity extends BaseActivity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
+        root.setFocusableInTouchMode(true);
+        root.requestFocus();
 
         pathView = new TextView(this);
         pathView.setPadding(dp(14), dp(12), dp(14), dp(12));
@@ -55,6 +60,16 @@ public class FolderBrowserActivity extends BaseActivity {
         pathView.setGravity(Gravity.CENTER_VERTICAL);
         UiStyle.setBtnContent(this, pathView, "", R.drawable.ic_folder, UiStyle.AMBER, 18);
         root.addView(pathView);
+
+        searchBox = new SearchBox(this, Lang.t(this, "Search folder name…", "Cari nama folder…"),
+                new SearchBox.OnChange() {
+                    @Override
+                    public void onQueryChanged(String query) {
+                        applySearchFilter();
+                    }
+                });
+        root.addView(searchBox, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         View div = new View(this);
         div.setBackgroundColor(UiStyle.BORDER_LIGHT);
@@ -142,13 +157,14 @@ public class FolderBrowserActivity extends BaseActivity {
 
     private void show(final File dir) {
         current = dir;
-        entries.clear();
-        labels.clear();
+        if (searchBox != null) searchBox.clear(false);
+        allEntries.clear();
+        allLabels.clear();
         if (dir == null) {
             pathView.setText(Lang.t(this, "Select storage", "Pilih penyimpanan"));
             for (Map.Entry<File, String> e : roots.entrySet()) {
-                entries.add(e.getKey());
-                labels.add(e.getValue());
+                allEntries.add(e.getKey());
+                allLabels.add(e.getValue());
             }
             openBtn.setEnabled(false);
             UiStyle.setBtnContent(this, openBtn, Lang.t(this, "Choose a folder", "Pilih sebuah folder"),
@@ -156,11 +172,11 @@ public class FolderBrowserActivity extends BaseActivity {
             openBtn.setTextColor(UiStyle.NEUTRAL_FG);
         } else {
             pathView.setText(dir.getAbsolutePath());
-            entries.add(null);
-            labels.add(Lang.t(this, "Up to parent folder (..)", "Kembali ke folder induk (..)"));
+            allEntries.add(null);
+            allLabels.add(Lang.t(this, "Up to parent folder (..)", "Kembali ke folder induk (..)"));
             for (File f : MediaScanner.listSubfolders(dir)) {
-                entries.add(f);
-                labels.add(f.getName());
+                allEntries.add(f);
+                allLabels.add(f.getName());
             }
             openBtn.setEnabled(true);
             int iconRes = pickMode ? R.drawable.ic_check : R.drawable.ic_open;
@@ -186,6 +202,21 @@ public class FolderBrowserActivity extends BaseActivity {
                             pickMode ? R.drawable.ic_check : R.drawable.ic_open, Color.WHITE, 18);
                 }
             });
+        }
+        applySearchFilter();
+    }
+
+    private void applySearchFilter() {
+        String q = searchBox == null ? "" : searchBox.query();
+        entries.clear();
+        labels.clear();
+        for (int i = 0; i < allEntries.size(); i++) {
+            File f = allEntries.get(i);
+            String lbl = allLabels.get(i);
+            if (f == null || SearchBox.matches(lbl, q)) {
+                entries.add(f);
+                labels.add(lbl);
+            }
         }
         adapter.notifyDataSetChanged();
     }

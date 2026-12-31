@@ -54,7 +54,7 @@ public class ViewerActivity extends AppCompatActivity {
     private List<Slide> slides = new ArrayList<>();
     private ViewPager2 pager;
     private ViewerAdapter adapter;
-    private TextView top, bottom, modeBtn, annotateBtn, busy;
+    private TextView top, bottom, modeBtn, rotateBtn, annotateBtn, busy;
     private ImageView customColorBtn;
     private LinearLayout annotateBar;
     private final List<View> swatchViews = new ArrayList<>();
@@ -116,6 +116,20 @@ public class ViewerActivity extends AppCompatActivity {
         LinearLayout topActions = new LinearLayout(this);
         topActions.setOrientation(LinearLayout.HORIZONTAL);
         topActions.setGravity(Gravity.CENTER_VERTICAL);
+
+        rotateBtn = overlay(d);
+        rotateBtn.setGravity(Gravity.CENTER_VERTICAL);
+        UiStyle.setBtnContent(this, rotateBtn, Lang.t(this, "Rotate", "Putar"), R.drawable.ic_rotate, Color.WHITE, 16);
+        rotateBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                rotateCurrent();
+            }
+        });
+        LinearLayout.LayoutParams rbLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        rbLp.rightMargin = (int) (8 * d);
+        topActions.addView(rotateBtn, rbLp);
 
         annotateBtn = overlay(d);
         annotateBtn.setGravity(Gravity.CENTER_VERTICAL);
@@ -196,7 +210,7 @@ public class ViewerActivity extends AppCompatActivity {
         t.setTextSize(14);
         t.setBackgroundResource(R.drawable.bg_overlay);
         t.setPadding((int) (12 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
-        t.setMaxLines(1);
+        t.setSingleLine(true);
         t.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
         return t;
     }
@@ -328,7 +342,31 @@ public class ViewerActivity extends AppCompatActivity {
     private void updateTop() {
         Slide s = current();
         if (s == null) return;
-        top.setText(s.item.name + "   •   " + (s.doc + 1) + " / " + items.size());
+        String label = s.item.mark.isEmpty() ? s.item.name : (s.item.name + "  [" + s.item.mark + "]");
+        top.setText(label + "   •   " + (s.doc + 1) + " / " + items.size());
+        updateRotateBtn();
+    }
+
+    private void updateRotateBtn() {
+        if (rotateBtn == null) return;
+        Slide s = current();
+        boolean canRot = s != null && MediaRotator.canRotate(s.item);
+        rotateBtn.setVisibility(chrome && !annotating && canRot ? View.VISIBLE : View.GONE);
+    }
+
+    private void rotateCurrent() {
+        final Slide s = current();
+        if (s == null || !MediaRotator.canRotate(s.item)) return;
+        top.removeCallbacks(autoHide);
+        final int targetPage = s.page >= 0 ? s.page : -1;
+        final int resumePage = s.page >= 0 ? s.page : Math.max(0, pdfPage[0]);
+        RotateUi.show(this, java.util.Collections.singletonList(s.item), targetPage, new Runnable() {
+            @Override
+            public void run() {
+                applySlides(s.doc, resumePage);
+                top.postDelayed(autoHide, 2500);
+            }
+        });
     }
 
     private void updateBottom() {
@@ -358,6 +396,7 @@ public class ViewerActivity extends AppCompatActivity {
         top.removeCallbacks(autoHide);
         top.setVisibility(show ? View.VISIBLE : View.GONE);
         if (annotateBtn != null) annotateBtn.setVisibility(show ? View.VISIBLE : View.GONE);
+        updateRotateBtn();
         updateBottom();
         updateModeBtn();
         if (Build.VERSION.SDK_INT < 16) {
@@ -575,6 +614,7 @@ public class ViewerActivity extends AppCompatActivity {
             bottom.setLayoutParams(blp);
         }
         refreshAnnotateBar();
+        updateRotateBtn();
     }
 
     private void setPenColor(int color) {
@@ -583,6 +623,7 @@ public class ViewerActivity extends AppCompatActivity {
         AppBackup.syncSettingsAsync(this);
         if (adapter != null) adapter.setAnnotationState(annotating, penColor, penWidth);
         refreshAnnotateBar();
+        updateRotateBtn();
     }
 
     private void setPenWidth(float w) {
@@ -591,6 +632,7 @@ public class ViewerActivity extends AppCompatActivity {
         AppBackup.syncSettingsAsync(this);
         if (adapter != null) adapter.setAnnotationState(annotating, penColor, penWidth);
         refreshAnnotateBar();
+        updateRotateBtn();
     }
 
     private void refreshAnnotateBar() {

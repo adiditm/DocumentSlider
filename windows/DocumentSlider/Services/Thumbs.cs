@@ -16,6 +16,17 @@ namespace DocumentSlider
         static readonly SemaphoreSlim Gate = new SemaphoreSlim(3);
         static readonly ConcurrentDictionary<string, ImageSource> Cache = new ConcurrentDictionary<string, ImageSource>();
 
+        /// <summary>Drops cached thumbnail(s) for <paramref name="path"/> after rotating on disk.</summary>
+        public static void Invalidate(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return;
+            string prefix = path + "|";
+            foreach (var k in Cache.Keys)
+            {
+                if (k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) Cache.TryRemove(k, out _);
+            }
+        }
+
         /// <summary>Call from the UI thread.</summary>
         public static async Task<ImageSource> LoadAsync(MediaItem it)
         {

@@ -129,6 +129,37 @@ namespace DocumentSlider
             }
         }
 
+        public void RotateStrokes(string docKey, int pageOrAll, int deltaDeg)
+        {
+            int deg = ((deltaDeg % 360) + 360) % 360;
+            if (string.IsNullOrEmpty(docKey) || deg == 0) return;
+            lock (sync)
+            {
+                var doc = EnsureLoaded(docKey);
+                if (doc.Pages.Count == 0) return;
+                bool changed = false;
+                foreach (var kv in doc.Pages)
+                {
+                    if (pageOrAll >= 0 && kv.Key != pageOrAll.ToString(CultureInfo.InvariantCulture)) continue;
+                    if (kv.Value == null || kv.Value.Count == 0) continue;
+                    foreach (var s in kv.Value)
+                    {
+                        if (s?.P == null) continue;
+                        foreach (var pt in s.P)
+                        {
+                            if (pt == null || pt.Length < 2) continue;
+                            double x = pt[0], y = pt[1];
+                            if (deg == 90) { pt[0] = Math.Max(0, Math.Min(1, 1.0 - y)); pt[1] = Math.Max(0, Math.Min(1, x)); }
+                            else if (deg == 180) { pt[0] = Math.Max(0, Math.Min(1, 1.0 - x)); pt[1] = Math.Max(0, Math.Min(1, 1.0 - y)); }
+                            else if (deg == 270) { pt[0] = Math.Max(0, Math.Min(1, y)); pt[1] = Math.Max(0, Math.Min(1, 1.0 - x)); }
+                        }
+                    }
+                    changed = true;
+                }
+                if (changed) Save(docKey, doc);
+            }
+        }
+
         AnnotationDoc EnsureLoaded(string docKey)
         {
             if (cache.TryGetValue(docKey, out var doc)) return doc;

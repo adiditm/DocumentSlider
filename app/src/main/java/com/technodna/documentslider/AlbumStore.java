@@ -71,7 +71,7 @@ public final class AlbumStore {
                     int kind = it.optInt("k", it.optBoolean("p", false)
                             ? MediaItem.KIND_PDF : MediaItem.kindOfName(it.getString("n")));
                     a.items.add(new MediaItem(it.getString("u"), it.getString("n"),
-                            it.optString("f", ""), kind, 0));
+                            it.optString("f", ""), kind, 0, it.optString("m", "")));
                 }
                 albums.add(a);
             }
@@ -95,6 +95,7 @@ public final class AlbumStore {
                     it.put("f", m.folder);
                     it.put("p", m.pdf);
                     it.put("k", m.kind);
+                    if (!m.mark.isEmpty()) it.put("m", m.mark);
                     its.put(it);
                 }
                 o.put("items", its);
@@ -175,5 +176,23 @@ public final class AlbumStore {
         a.items.clear();
         a.items.addAll(items);
         save();
+    }
+
+    /** Updates the user text mark on all items matching {@code uris} in the given album. */
+    public synchronized void setItemsMark(String id, Set<String> uris, String mark) {
+        Album a = find(id);
+        if (a == null || uris == null || uris.isEmpty()) return;
+        boolean changed = false;
+        for (int i = 0; i < a.items.size(); i++) {
+            MediaItem m = a.items.get(i);
+            if (uris.contains(m.uri)) {
+                MediaItem updated = m.withMark(mark);
+                if (!updated.mark.equals(m.mark)) {
+                    a.items.set(i, updated);
+                    changed = true;
+                }
+            }
+        }
+        if (changed) save();
     }
 }

@@ -57,12 +57,16 @@ public class PickerActivity extends BaseActivity implements MediaAdapter.Listene
     private MediaAdapter adapter;
     private Spinner spinner;
     private FilterBar filterBar;
+    private SearchBox searchBox;
     private TextView scopeLabel;
     private Button scopeClear;
     private Button addBtn;
+    private Button toAlbumBtn;
+    private Button rotateBtn;
     private ProgressBar progress;
     private TextView empty;
     private int scanToken;
+    private boolean rotateMode;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -82,6 +86,8 @@ public class PickerActivity extends BaseActivity implements MediaAdapter.Listene
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
+        root.setFocusableInTouchMode(true);
+        root.requestFocus();
 
         // --- search folder row
         LinearLayout scopeRow = new LinearLayout(this);
@@ -105,7 +111,9 @@ public class PickerActivity extends BaseActivity implements MediaAdapter.Listene
         scopeLabel.setTextColor(0xFF475569);
         scopeLabel.setPadding(dp(10), 0, dp(8), 0);
         scopeLabel.setMaxLines(2);
-        scopeLabel.setEllipsize(android.text.TextUtils.TruncateAt.START);
+        scopeLabel.setEllipsize(Build.VERSION.SDK_INT >= 21
+                ? android.text.TextUtils.TruncateAt.START
+                : android.text.TextUtils.TruncateAt.END);
         scopeRow.addView(scopeLabel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         scopeClear = UiStyle.styledBtn(this, Lang.t(this, "All", "Semua"), R.drawable.ic_clear_all, UiStyle.NEUTRAL_SOFT, UiStyle.NEUTRAL_FG, 0);
         scopeClear.setOnClickListener(new View.OnClickListener() {
@@ -168,6 +176,15 @@ public class PickerActivity extends BaseActivity implements MediaAdapter.Listene
         });
         actRow.addView(rescanBtn, pillLp());
 
+        rotateBtn = UiStyle.styledBtn(this, Lang.t(this, "Rotate", "Putar"), R.drawable.ic_rotate, UiStyle.BLUE_SOFT, UiStyle.BLUE, 0);
+        rotateBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                onRotateClicked();
+            }
+        });
+        actRow.addView(rotateBtn, pillLp());
+
         if (openMode) {
             Button sysBtn = UiStyle.styledBtn(this, Lang.t(this, "System picker", "Pemilih sistem"), R.drawable.ic_open, UiStyle.PURPLE_SOFT, UiStyle.PURPLE, 0);
             sysBtn.setOnClickListener(new View.OnClickListener() {
@@ -182,6 +199,16 @@ public class PickerActivity extends BaseActivity implements MediaAdapter.Listene
         root.addView(actScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        searchBox = new SearchBox(this, Lang.t(this, "Search file name…", "Cari nama file…"),
+                new SearchBox.OnChange() {
+                    @Override
+                    public void onQueryChanged(String query) {
+                        applyFilter(spinner.getSelectedItemPosition());
+                    }
+                });
+        root.addView(searchBox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+
         View div = new View(this);
         div.setBackgroundColor(UiStyle.BORDER_LIGHT);
         root.addView(div, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1))));
@@ -192,6 +219,7 @@ public class PickerActivity extends BaseActivity implements MediaAdapter.Listene
         rv.setLayoutManager(new GridLayoutManager(this, span));
         adapter = new MediaAdapter(shown, 320, this);
         adapter.selectMode = true;
+        adapter.enableDoubleTap = openMode;
         rv.setAdapter(adapter);
         mid.addView(rv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
@@ -217,10 +245,37 @@ public class PickerActivity extends BaseActivity implements MediaAdapter.Listene
                 commit();
             }
         });
-        LinearLayout.LayoutParams abLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT);
-        abLp.setMargins(dp(10), dp(8), dp(10), dp(10));
-        root.addView(addBtn, abLp);
+        if (openMode) {
+            LinearLayout bottomRow = new LinearLayout(this);
+            bottomRow.setOrientation(LinearLayout.HORIZONTAL);
+            bottomRow.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams brLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            brLp.setMargins(dp(10), dp(8), dp(10), dp(10));
+
+            LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            aLp.rightMargin = dp(8);
+            bottomRow.addView(addBtn, aLp);
+
+            toAlbumBtn = UiStyle.styledBtn(this, Lang.t(this, "To album", "Ke album"),
+                    R.drawable.ic_album, UiStyle.PURPLE, Color.WHITE, 0);
+            toAlbumBtn.setGravity(Gravity.CENTER);
+            toAlbumBtn.setPadding(dp(14), dp(12), dp(14), dp(12));
+            toAlbumBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    addSelectedToAlbum();
+                }
+            });
+            bottomRow.addView(toAlbumBtn, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            root.addView(bottomRow, brLp);
+        } else {
+            LinearLayout.LayoutParams abLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            abLp.setMargins(dp(10), dp(8), dp(10), dp(10));
+            root.addView(addBtn, abLp);
+        }
         setContentView(root);
         updateScopeRow();
         updateButton();
@@ -358,15 +413,27 @@ public class PickerActivity extends BaseActivity implements MediaAdapter.Listene
     private void applyFilter(int pos) {
         if (pos < 0 || pos >= folderKeys.size()) return;
         String key = folderKeys.get(pos);
+        String q = searchBox == null ? "" : searchBox.query();
         shown.clear();
         int mask = filterBar.mask();
         for (MediaItem m : all) {
-            if ((key.isEmpty() || m.folder.equals(key)) && (m.kind & mask) != 0) shown.add(m);
+            if ((key.isEmpty() || m.folder.equals(key))
+                    && (m.kind & mask) != 0
+                    && SearchBox.matches(m.name, q)) {
+                shown.add(m);
+            }
         }
         adapter.notifyDataSetChanged();
-        empty.setText(Lang.t(this,
-                "No files found.\nTry changing the filter / folder above" + (scope == null ? " or tap \"Rescan storage\"." : "."),
-                "Tidak ada file ditemukan.\nCoba ubah filter / folder di atas" + (scope == null ? " atau menu \"Pindai ulang penyimpanan\"." : ".")));
+        String qRaw = searchBox == null ? "" : searchBox.rawText();
+        if (!qRaw.isEmpty() && !all.isEmpty()) {
+            empty.setText(Lang.t(this,
+                    "No files match \"" + qRaw + "\".",
+                    "Tidak ada file yang cocok dengan \"" + qRaw + "\"."));
+        } else {
+            empty.setText(Lang.t(this,
+                    "No files found.\nTry changing the filter / folder above" + (scope == null ? " or tap \"Rescan storage\"." : "."),
+                    "Tidak ada file ditemukan.\nCoba ubah filter / folder di atas" + (scope == null ? " atau menu \"Pindai ulang penyimpanan\"." : ".")));
+        }
         empty.setVisibility(shown.isEmpty() && progress.getVisibility() != View.VISIBLE ? View.VISIBLE : View.GONE);
     }
 
@@ -386,6 +453,27 @@ public class PickerActivity extends BaseActivity implements MediaAdapter.Listene
                             : Lang.t(this, "Add " + n + " items to album", "Tambahkan " + n + " item ke album"),
                     openMode ? R.drawable.ic_open : R.drawable.ic_add, fg, 18);
         }
+        if (toAlbumBtn != null) {
+            toAlbumBtn.setEnabled(n > 0);
+            toAlbumBtn.setTextColor(fg);
+            UiStyle.setBtnContent(this, toAlbumBtn,
+                    Lang.t(this, "To album", "Ke album"),
+                    R.drawable.ic_album, fg, 18);
+        }
+    }
+
+    private void addSelectedToAlbum() {
+        List<MediaItem> sel = chosen();
+        if (sel.isEmpty()) {
+            Toast.makeText(this, Lang.t(this, "No files selected yet", "Belum ada file yang dipilih"), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        AlbumUi.addToAlbum(this, sel, new Runnable() {
+            @Override
+            public void run() {
+                clearSelection();
+            }
+        });
     }
 
     private List<MediaItem> chosen() {
@@ -409,9 +497,52 @@ public class PickerActivity extends BaseActivity implements MediaAdapter.Listene
         }
     }
 
+    private void onRotateClicked() {
+        List<MediaItem> sel = chosen();
+        if (!sel.isEmpty()) {
+            if (rotateMode) setRotateMode(false);
+            RotateUi.show(this, sel, -1, new Runnable() {
+                @Override
+                public void run() {
+                    adapter.notifyDataSetChanged();
+                }
+            });
+            return;
+        }
+        setRotateMode(!rotateMode);
+        if (rotateMode) {
+            Toast.makeText(this, Lang.t(this,
+                    "Tap any image or PDF to rotate permanently (or select files first).",
+                    "Ketuk gambar atau PDF untuk diputar permanen (atau pilih file dulu)."),
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void setRotateMode(boolean on) {
+        rotateMode = on;
+        if (rotateBtn != null) {
+            UiStyle.setBg(rotateBtn, UiStyle.pillBg(this,
+                    rotateMode ? UiStyle.EMERALD : UiStyle.BLUE_SOFT, 0, 10));
+            rotateBtn.setTextColor(rotateMode ? Color.WHITE : UiStyle.BLUE);
+            UiStyle.setBtnContent(this, rotateBtn,
+                    rotateMode ? Lang.t(this, "Done", "Selesai putar") : Lang.t(this, "Rotate", "Putar"),
+                    rotateMode ? R.drawable.ic_check : R.drawable.ic_rotate,
+                    rotateMode ? Color.WHITE : UiStyle.BLUE, 17);
+        }
+    }
+
     @Override
     public void onClick(int pos) {
         MediaItem it = shown.get(pos);
+        if (rotateMode) {
+            RotateUi.show(this, Collections.singletonList(it), -1, new Runnable() {
+                @Override
+                public void run() {
+                    adapter.notifyDataSetChanged();
+                }
+            });
+            return;
+        }
         if (!adapter.selected.remove(it.uri)) adapter.selected.add(it.uri);
         adapter.notifyItemChanged(pos);
         updateButton();
@@ -426,6 +557,12 @@ public class PickerActivity extends BaseActivity implements MediaAdapter.Listene
         Intent i = new Intent(this, ViewerActivity.class);
         i.putExtra(ViewerActivity.EXTRA_START, 0);
         startActivity(i);
+    }
+
+    @Override
+    public void onDoubleTap(int pos) {
+        if (!openMode || pos < 0 || pos >= shown.size()) return;
+        AlbumUi.addToAlbum(this, Collections.singletonList(shown.get(pos)), null);
     }
 
     @Override
@@ -465,8 +602,14 @@ public class PickerActivity extends BaseActivity implements MediaAdapter.Listene
         menu.add(0, 3, 2, Lang.t(this, "Rescan storage", "Pindai ulang penyimpanan"))
                 .setIcon(UiStyle.tintedIcon(this, R.drawable.ic_refresh, UiStyle.BLUE, 20))
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+        menu.add(0, 6, 3, Lang.t(this, "Rotate…", "Putar…"))
+                .setIcon(UiStyle.tintedIcon(this, R.drawable.ic_rotate, UiStyle.BLUE, 20))
+                .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
         if (openMode) {
-            menu.add(0, 4, 3, Lang.t(this, "System file picker…", "Pemilih file sistem…"))
+            menu.add(0, 5, 4, Lang.t(this, "Add selected to album…", "Tambah terpilih ke album…"))
+                    .setIcon(UiStyle.tintedIcon(this, R.drawable.ic_album, UiStyle.PURPLE, 20))
+                    .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+            menu.add(0, 4, 5, Lang.t(this, "System file picker…", "Pemilih file sistem…"))
                     .setIcon(UiStyle.tintedIcon(this, R.drawable.ic_open, UiStyle.PURPLE, 20))
                     .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
         }
@@ -488,8 +631,23 @@ public class PickerActivity extends BaseActivity implements MediaAdapter.Listene
             case 4:
                 openSystemPicker();
                 return true;
+            case 5:
+                addSelectedToAlbum();
+                return true;
+            case 6:
+                onRotateClicked();
+                return true;
             default:
                 return super.onOptionsItemSelected(mi);
         }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (rotateMode) {
+            setRotateMode(false);
+            return;
+        }
+        super.onBackPressed();
     }
 }

@@ -10,8 +10,8 @@ android {
         applicationId "com.technodna.documentslider"
         // targetSdk 28 keeps classic file-path storage access working on all Android versions
         targetSdk 28
-        versionCode 6
-        versionName "1.4.1"
+        versionCode 7
+        versionName "1.5.0"
         vectorDrawables.useSupportLibrary = true
     }
 

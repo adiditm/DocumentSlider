@@ -49,17 +49,20 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
     private String albumId;
     private boolean sortDesc;
     private boolean reorderMode;
+    private boolean markMode;
+    private boolean rotateMode;
 
     private final List<MediaItem> items = new ArrayList<>();
     private List<MediaItem> allItems = new ArrayList<>();
     private FilterBar filterBar;
+    private SearchBox searchBox;
     private MediaAdapter adapter;
     private RecyclerView rv;
     private TextView empty;
     private ProgressBar progress;
     private ActionMode actionMode;
     private ItemTouchHelper touchHelper;
-    private Button reorderBtn, sortBtn;
+    private Button reorderBtn, markBtn, rotateAlbumBtn, rotateFolderBtn, sortBtn, selToAlbumBtn;
     private int loadToken;
 
     @Override
@@ -81,6 +84,7 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
         rv.setClipToPadding(false);
         adapter = new MediaAdapter(items, 360, this);
         adapter.showNumbers = albumMode;
+        adapter.enableDoubleTap = !albumMode;
         rv.setAdapter(adapter);
         root.addView(rv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
@@ -100,6 +104,8 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
 
         LinearLayout wrap = new LinearLayout(this);
         wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.setFocusableInTouchMode(true);
+        wrap.requestFocus();
 
         if (albumMode) {
             wrap.addView(buildAlbumQuickBar(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -117,10 +123,46 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
             wrap.addView(buildFolderQuickBar(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT));
         }
+        searchBox = new SearchBox(this, Lang.t(this, "Search file name…", "Cari nama file…"),
+                new SearchBox.OnChange() {
+                    @Override
+                    public void onQueryChanged(String query) {
+                        refilter();
+                    }
+                });
+        wrap.addView(searchBox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
         View div = new View(this);
         div.setBackgroundColor(UiStyle.BORDER_LIGHT);
         wrap.addView(div, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1))));
         wrap.addView(root, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        if (!albumMode) {
+            selToAlbumBtn = UiStyle.styledBtn(this,
+                    Lang.t(this, "Add to album…", "Tambahkan ke album…"),
+                    R.drawable.ic_album, UiStyle.PURPLE, Color.WHITE, 0);
+            selToAlbumBtn.setGravity(android.view.Gravity.CENTER);
+            selToAlbumBtn.setPadding(dp(16), dp(12), dp(16), dp(12));
+            selToAlbumBtn.setVisibility(View.GONE);
+            selToAlbumBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    List<MediaItem> sel = selectedItems();
+                    if (sel.isEmpty()) return;
+                    AlbumUi.addToAlbum(MediaGridActivity.this, sel, new Runnable() {
+                        @Override
+                        public void run() {
+                            if (actionMode != null) actionMode.finish();
+                        }
+                    });
+                }
+            });
+            LinearLayout.LayoutParams sblp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            sblp.setMargins(dp(10), dp(8), dp(10), dp(10));
+            wrap.addView(selToAlbumBtn, sblp);
+        }
+
         setContentView(wrap);
 
         if (albumMode) setupDrag();
@@ -169,6 +211,24 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
         });
         row.addView(reorderBtn, pillLp());
 
+        markBtn = UiStyle.styledBtn(this, Lang.t(this, "Mark", "Tandai"), R.drawable.ic_label, UiStyle.PURPLE_SOFT, UiStyle.PURPLE, 0);
+        markBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                toggleMarkMode();
+            }
+        });
+        row.addView(markBtn, pillLp());
+
+        rotateAlbumBtn = UiStyle.styledBtn(this, Lang.t(this, "Rotate", "Putar"), R.drawable.ic_rotate, UiStyle.BLUE_SOFT, UiStyle.BLUE, 0);
+        rotateAlbumBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                toggleRotateMode();
+            }
+        });
+        row.addView(rotateAlbumBtn, pillLp());
+
         Button renameBtn = UiStyle.styledBtn(this, Lang.t(this, "Rename", "Ganti nama"), R.drawable.ic_edit, UiStyle.BLUE_SOFT, UiStyle.BLUE, 0);
         renameBtn.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -212,10 +272,20 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
         selBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                if (rotateMode) toggleRotateMode();
                 if (!adapter.selectMode) startSelection();
             }
         });
         row.addView(selBtn, pillLp());
+
+        rotateFolderBtn = UiStyle.styledBtn(this, Lang.t(this, "Rotate", "Putar"), R.drawable.ic_rotate, UiStyle.BLUE_SOFT, UiStyle.BLUE, 0);
+        rotateFolderBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                toggleRotateMode();
+            }
+        });
+        row.addView(rotateFolderBtn, pillLp());
 
         Button toAlbumBtn = UiStyle.styledBtn(this, Lang.t(this, "All to album", "Semua ke album"), R.drawable.ic_album, UiStyle.PURPLE_SOFT, UiStyle.PURPLE, 0);
         toAlbumBtn.setOnClickListener(new View.OnClickListener() {
@@ -248,10 +318,13 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
         if (albumMode) {
             AlbumStore.Album a = AlbumStore.get(this).find(albumId);
             String n = a == null ? Lang.t(this, "Album", "Album") : a.name;
-            setTitle(reorderMode ? n + Lang.t(this, "  — reorder mode", "  — mode urut") : n);
+            setTitle(reorderMode ? n + Lang.t(this, "  — reorder mode", "  — mode urut")
+                    : markMode ? n + Lang.t(this, "  — mark mode", "  — mode tandai")
+                    : rotateMode ? n + Lang.t(this, "  — rotate mode", "  — mode putar") : n);
         } else {
-            setTitle(folder == null ? Lang.t(this, "Folder", "Folder")
-                    : (folder.getName().isEmpty() ? folder.getPath() : folder.getName()));
+            String base = folder == null ? Lang.t(this, "Folder", "Folder")
+                    : (folder.getName().isEmpty() ? folder.getPath() : folder.getName());
+            setTitle(rotateMode ? base + Lang.t(this, "  — rotate mode", "  — mode putar") : base);
         }
     }
 
@@ -264,7 +337,8 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
                 finish();
                 return;
             }
-            applyItems(new ArrayList<>(a.items));
+            allItems = new ArrayList<>(a.items);
+            refilter();
             updateTitle();
             return;
         }
@@ -283,39 +357,56 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
         });
     }
 
-    /** Folder mode: apply the type filter and sort direction to everything found in the folder. */
+    /** Applies the active type filter (folder mode), search query, and sort direction. */
     private void refilter() {
-        List<MediaItem> f = FilterBar.apply(allItems, filterBar.mask());
-        if (sortDesc) Collections.reverse(f);
+        String q = searchBox == null ? "" : searchBox.query();
+        List<MediaItem> base = albumMode ? allItems : FilterBar.apply(allItems, filterBar.mask());
+        List<MediaItem> f = new ArrayList<>();
+        for (MediaItem m : base) {
+            String hay = albumMode && !m.mark.isEmpty() ? (m.name + " " + m.mark) : m.name;
+            if (SearchBox.matches(hay, q)) f.add(m);
+        }
+        if (!albumMode && sortDesc) Collections.reverse(f);
+        adapter.showNumbers = albumMode && q.isEmpty();
         applyItems(f);
     }
 
     private void applyItems(List<MediaItem> list) {
         items.clear();
         items.addAll(list);
-        // drop selections that no longer exist
+        // drop selections that no longer exist in the underlying list
         Set<String> alive = new HashSet<>();
-        for (MediaItem m : items) alive.add(m.uri);
+        for (MediaItem m : allItems) alive.add(m.uri);
         adapter.selected.retainAll(alive);
         adapter.notifyDataSetChanged();
         progress.setVisibility(View.GONE);
+        String qRaw = searchBox == null ? "" : searchBox.rawText();
         if (items.isEmpty()) {
-            empty.setText(albumMode
-                    ? Lang.t(this,
-                    "Album is empty.\nTap \"Add media\" to add files.",
-                    "Album masih kosong.\nPilih menu \"Tambah media\" untuk mengisinya.")
-                    : allItems.isEmpty()
-                    ? Lang.t(this,
-                    "No images, PDFs, or Word documents in this folder.",
-                    "Tidak ada gambar, PDF, atau dokumen Word di folder ini.")
-                    : Lang.t(this,
-                    "No files match the filter.\nEnable Images / PDF / Documents above.",
-                    "Tidak ada file yang cocok dengan filter.\nAktifkan Gambar / PDF / Dokumen di atas."));
+            if (!qRaw.isEmpty() && !allItems.isEmpty()) {
+                empty.setText(Lang.t(this,
+                        "No files match \"" + qRaw + "\".",
+                        "Tidak ada file yang cocok dengan \"" + qRaw + "\"."));
+            } else {
+                empty.setText(albumMode
+                        ? Lang.t(this,
+                        "Album is empty.\nTap \"Add media\" to add files.",
+                        "Album masih kosong.\nPilih menu \"Tambah media\" untuk mengisinya.")
+                        : allItems.isEmpty()
+                        ? Lang.t(this,
+                        "No images, PDFs, or Word documents in this folder.",
+                        "Tidak ada gambar, PDF, atau dokumen Word di folder ini.")
+                        : Lang.t(this,
+                        "No files match the filter.\nEnable Images / PDF / Documents above.",
+                        "Tidak ada file yang cocok dengan filter.\nAktifkan Gambar / PDF / Dokumen di atas."));
+            }
             empty.setVisibility(View.VISIBLE);
         } else {
             empty.setVisibility(View.GONE);
         }
-        if (!albumMode) setTitle(titleBase() + "  (" + items.size() + ")");
+        if (!albumMode) {
+            String b = titleBase();
+            setTitle(rotateMode ? b + Lang.t(this, "  — rotate mode", "  — mode putar") : (b + "  (" + items.size() + ")"));
+        }
     }
 
     private String titleBase() {
@@ -330,6 +421,15 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
         MediaItem it = items.get(pos);
         if (reorderMode) {
             moveDialog(pos);
+        } else if (markMode) {
+            askMark(Collections.singletonList(it), null);
+        } else if (rotateMode) {
+            RotateUi.show(this, Collections.singletonList(it), -1, new Runnable() {
+                @Override
+                public void run() {
+                    adapter.notifyDataSetChanged();
+                }
+            });
         } else if (adapter.selectMode) {
             toggle(it);
         } else {
@@ -343,8 +443,16 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
     @Override
     public void onLongClick(int pos) {
         if (reorderMode) return; // long press = drag
+        if (markMode) toggleMarkMode();
+        if (rotateMode) toggleRotateMode();
         if (!adapter.selectMode) startSelection();
         toggle(items.get(pos));
+    }
+
+    @Override
+    public void onDoubleTap(int pos) {
+        if (albumMode || reorderMode || rotateMode || pos < 0 || pos >= items.size()) return;
+        AlbumUi.addToAlbum(this, Collections.singletonList(items.get(pos)), null);
     }
 
     private void toggle(MediaItem it) {
@@ -353,6 +461,24 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
         if (actionMode != null) {
             actionMode.setTitle(adapter.selected.size() + " " + Lang.t(this, "selected", "dipilih"));
         }
+        updateSelectBottomBtn();
+    }
+
+    private void updateSelectBottomBtn() {
+        if (selToAlbumBtn == null) return;
+        if (!adapter.selectMode || albumMode) {
+            selToAlbumBtn.setVisibility(View.GONE);
+            return;
+        }
+        int n = adapter.selected.size();
+        selToAlbumBtn.setVisibility(View.VISIBLE);
+        selToAlbumBtn.setEnabled(n > 0);
+        int fg = n > 0 ? Color.WHITE : UiStyle.NEUTRAL_FG;
+        selToAlbumBtn.setTextColor(fg);
+        UiStyle.setBtnContent(this, selToAlbumBtn,
+                n > 0 ? Lang.t(this, "Add " + n + " items to album…", "Tambahkan " + n + " item ke album…")
+                        : Lang.t(this, "Select items to add to album", "Pilih item untuk dimasukkan ke album"),
+                R.drawable.ic_album, fg, 18);
     }
 
     // ---------------------------------------------------------------- selection
@@ -367,7 +493,15 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
                         .setIcon(UiStyle.tintedIcon(MediaGridActivity.this,
                                 albumMode ? R.drawable.ic_delete : R.drawable.ic_album, Color.WHITE, 22))
                         .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
-                menu.add(0, 2, 1, Lang.t(MediaGridActivity.this, "Select all", "Pilih semua"))
+                if (albumMode) {
+                    menu.add(0, 3, 1, Lang.t(MediaGridActivity.this, "Mark", "Tandai"))
+                            .setIcon(UiStyle.tintedIcon(MediaGridActivity.this, R.drawable.ic_label, Color.WHITE, 22))
+                            .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+                }
+                menu.add(0, 4, 2, Lang.t(MediaGridActivity.this, "Rotate", "Putar"))
+                        .setIcon(UiStyle.tintedIcon(MediaGridActivity.this, R.drawable.ic_rotate, Color.WHITE, 22))
+                        .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+                menu.add(0, 2, 3, Lang.t(MediaGridActivity.this, "Select all", "Pilih semua"))
                         .setIcon(UiStyle.tintedIcon(MediaGridActivity.this, R.drawable.ic_select_all, Color.WHITE, 22))
                         .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
                 return true;
@@ -384,6 +518,34 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
                     for (MediaItem it : items) adapter.selected.add(it.uri);
                     adapter.notifyDataSetChanged();
                     m.setTitle(adapter.selected.size() + " " + Lang.t(MediaGridActivity.this, "selected", "dipilih"));
+                    updateSelectBottomBtn();
+                } else if (mi.getItemId() == 4) {
+                    if (adapter.selected.isEmpty()) {
+                        Toast.makeText(MediaGridActivity.this,
+                                Lang.t(MediaGridActivity.this, "Nothing selected yet", "Belum ada yang dipilih"),
+                                Toast.LENGTH_SHORT).show();
+                    } else {
+                        RotateUi.show(MediaGridActivity.this, selectedItems(), -1, new Runnable() {
+                            @Override
+                            public void run() {
+                                adapter.notifyDataSetChanged();
+                                if (actionMode != null) actionMode.finish();
+                            }
+                        });
+                    }
+                } else if (mi.getItemId() == 3 && albumMode) {
+                    if (adapter.selected.isEmpty()) {
+                        Toast.makeText(MediaGridActivity.this,
+                                Lang.t(MediaGridActivity.this, "Nothing selected yet", "Belum ada yang dipilih"),
+                                Toast.LENGTH_SHORT).show();
+                    } else {
+                        askMark(selectedItems(), new Runnable() {
+                            @Override
+                            public void run() {
+                                if (actionMode != null) actionMode.finish();
+                            }
+                        });
+                    }
                 } else if (mi.getItemId() == 1) {
                     if (adapter.selected.isEmpty()) {
                         Toast.makeText(MediaGridActivity.this,
@@ -409,14 +571,16 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
                 adapter.selectMode = false;
                 adapter.selected.clear();
                 adapter.notifyDataSetChanged();
+                updateSelectBottomBtn();
             }
         });
         if (actionMode != null) actionMode.setTitle("0 " + Lang.t(this, "selected", "dipilih"));
+        updateSelectBottomBtn();
     }
 
     private List<MediaItem> selectedItems() {
         List<MediaItem> out = new ArrayList<>();
-        for (MediaItem m : items) if (adapter.selected.contains(m.uri)) out.add(m);
+        for (MediaItem m : allItems) if (adapter.selected.contains(m.uri)) out.add(m);
         return out;
     }
 
@@ -430,7 +594,7 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
                     @Override
                     public void onClick(DialogInterface d, int w) {
                         List<MediaItem> keep = new ArrayList<>();
-                        for (MediaItem m : items) if (!adapter.selected.contains(m.uri)) keep.add(m);
+                        for (MediaItem m : allItems) if (!adapter.selected.contains(m.uri)) keep.add(m);
                         AlbumStore.get(MediaGridActivity.this).setItems(albumId, keep);
                         if (actionMode != null) actionMode.finish();
                         load();
@@ -474,6 +638,7 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
     }
 
     private void saveOrder() {
+        allItems = new ArrayList<>(items);
         AlbumStore.get(this).setItems(albumId, items);
         adapter.notifyDataSetChanged();
     }
@@ -553,17 +718,26 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
             menu.add(0, 11, 1, Lang.t(this, "Reorder", "Atur urutan"))
                     .setIcon(UiStyle.tintedIcon(this, R.drawable.ic_reorder, Color.WHITE, 22))
                     .setCheckable(true).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
-            menu.add(0, 12, 2, Lang.t(this, "Rename", "Ganti nama"))
+            menu.add(0, 14, 2, Lang.t(this, "Mark items", "Tandai item"))
+                    .setIcon(UiStyle.tintedIcon(this, R.drawable.ic_label, UiStyle.AMBER, 20))
+                    .setCheckable(true).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+            menu.add(0, 15, 3, Lang.t(this, "Rotate items", "Putar item"))
+                    .setIcon(UiStyle.tintedIcon(this, R.drawable.ic_rotate, UiStyle.BLUE, 20))
+                    .setCheckable(true).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+            menu.add(0, 12, 4, Lang.t(this, "Rename", "Ganti nama"))
                     .setIcon(UiStyle.tintedIcon(this, R.drawable.ic_edit, UiStyle.BLUE, 20))
                     .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
-            menu.add(0, 13, 3, Lang.t(this, "Delete album", "Hapus album"))
+            menu.add(0, 13, 5, Lang.t(this, "Delete album", "Hapus album"))
                     .setIcon(UiStyle.tintedIcon(this, R.drawable.ic_delete, UiStyle.DANGER, 20))
                     .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
         } else {
             menu.add(0, 20, 0, Lang.t(this, "Sort A–Z / Z–A", "Urutan A–Z / Z–A"))
                     .setIcon(UiStyle.tintedIcon(this, R.drawable.ic_sort, Color.WHITE, 22))
                     .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
-            menu.add(0, 21, 1, Lang.t(this, "Add all to album", "Tambah semua ke album"))
+            menu.add(0, 15, 1, Lang.t(this, "Rotate items", "Putar item"))
+                    .setIcon(UiStyle.tintedIcon(this, R.drawable.ic_rotate, UiStyle.BLUE, 20))
+                    .setCheckable(true).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+            menu.add(0, 21, 2, Lang.t(this, "Add all to album", "Tambah semua ke album"))
                     .setIcon(UiStyle.tintedIcon(this, R.drawable.ic_album, UiStyle.PURPLE, 20))
                     .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
         }
@@ -574,6 +748,10 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
     public boolean onPrepareOptionsMenu(Menu menu) {
         MenuItem m = menu.findItem(11);
         if (m != null) m.setChecked(reorderMode);
+        MenuItem mm = menu.findItem(14);
+        if (mm != null) mm.setChecked(markMode);
+        MenuItem mr = menu.findItem(15);
+        if (mr != null) mr.setChecked(rotateMode);
         return super.onPrepareOptionsMenu(menu);
     }
 
@@ -586,11 +764,19 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
     private void toggleReorderMode() {
         reorderMode = !reorderMode;
         if (reorderMode) {
+            if (markMode) toggleMarkMode();
+            if (rotateMode) toggleRotateMode();
+            if (searchBox != null) {
+                searchBox.clear(true);
+                searchBox.setVisibility(View.GONE);
+            }
             if (actionMode != null) actionMode.finish();
             Toast.makeText(this, Lang.t(this,
                     "Long-press and drag an item to move. Tap an item for move options.",
                     "Tahan lalu geser item untuk memindah. Ketuk item untuk pilihan pindah."),
                     Toast.LENGTH_LONG).show();
+        } else if (searchBox != null) {
+            searchBox.setVisibility(View.VISIBLE);
         }
         if (reorderBtn != null) {
             UiStyle.setBg(reorderBtn, UiStyle.pillBg(this,
@@ -603,6 +789,119 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
         }
         updateTitle();
         invalidateOptionsMenu();
+    }
+
+    private void toggleMarkMode() {
+        markMode = !markMode;
+        if (markMode) {
+            if (reorderMode) toggleReorderMode();
+            if (rotateMode) toggleRotateMode();
+            if (actionMode != null) actionMode.finish();
+            Toast.makeText(this, Lang.t(this,
+                    "Tap any thumbnail to add or edit its text mark.",
+                    "Ketuk thumbnail mana saja untuk tambah atau ubah tanda teks."),
+                    Toast.LENGTH_LONG).show();
+        }
+        if (markBtn != null) {
+            UiStyle.setBg(markBtn, UiStyle.pillBg(this,
+                    markMode ? UiStyle.EMERALD : UiStyle.PURPLE_SOFT, 0, 10));
+            markBtn.setTextColor(markMode ? Color.WHITE : UiStyle.PURPLE);
+            UiStyle.setBtnContent(this, markBtn,
+                    markMode ? Lang.t(this, "Done", "Selesai tandai") : Lang.t(this, "Mark", "Tandai"),
+                    markMode ? R.drawable.ic_check : R.drawable.ic_label,
+                    markMode ? Color.WHITE : UiStyle.PURPLE, 17);
+        }
+        updateTitle();
+        invalidateOptionsMenu();
+    }
+
+    private void toggleRotateMode() {
+        rotateMode = !rotateMode;
+        if (rotateMode) {
+            if (reorderMode) toggleReorderMode();
+            if (markMode) toggleMarkMode();
+            if (actionMode != null) actionMode.finish();
+            Toast.makeText(this, Lang.t(this,
+                    "Tap any image or PDF to rotate permanently.",
+                    "Ketuk gambar atau PDF untuk diputar permanen."),
+                    Toast.LENGTH_LONG).show();
+        }
+        Button[] btns = {rotateAlbumBtn, rotateFolderBtn};
+        for (Button b : btns) {
+            if (b == null) continue;
+            UiStyle.setBg(b, UiStyle.pillBg(this,
+                    rotateMode ? UiStyle.EMERALD : UiStyle.BLUE_SOFT, 0, 10));
+            b.setTextColor(rotateMode ? Color.WHITE : UiStyle.BLUE);
+            UiStyle.setBtnContent(this, b,
+                    rotateMode ? Lang.t(this, "Done", "Selesai putar") : Lang.t(this, "Rotate", "Putar"),
+                    rotateMode ? R.drawable.ic_check : R.drawable.ic_rotate,
+                    rotateMode ? Color.WHITE : UiStyle.BLUE, 17);
+        }
+        updateTitle();
+        invalidateOptionsMenu();
+    }
+
+    private void askMark(final List<MediaItem> targets, final Runnable after) {
+        if (targets == null || targets.isEmpty()) return;
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(20), dp(12), dp(20), dp(4));
+
+        TextView info = new TextView(this);
+        info.setTextSize(12.5f);
+        info.setTextColor(0xFF475569);
+        if (targets.size() == 1) {
+            MediaItem it = targets.get(0);
+            String folderInfo = it.folder.isEmpty() ? "" : ("\n" + Lang.t(this, "Folder: ", "Folder: ") + it.folder);
+            info.setText(it.name + folderInfo);
+        } else {
+            info.setText(Lang.t(this,
+                    "Apply the same mark to " + targets.size() + " selected items.",
+                    "Terapkan tanda yang sama ke " + targets.size() + " item terpilih."));
+        }
+        info.setPadding(0, 0, 0, dp(10));
+        panel.addView(info);
+
+        final EditText et = new EditText(this);
+        et.setSingleLine(true);
+        et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        et.setHint(Lang.t(this, "Type mark (e.g. Pelog 6, Slendro 9, Solo)…",
+                "Ketik tanda (mis. Pelog 6, Slendro 9, Solo)…"));
+        String initial = targets.size() == 1 ? targets.get(0).mark : "";
+        et.setText(initial);
+        et.setSelection(et.getText().length());
+        panel.addView(et);
+
+        final Set<String> uris = new HashSet<>();
+        boolean anyMarked = false;
+        for (MediaItem m : targets) {
+            uris.add(m.uri);
+            if (!m.mark.isEmpty()) anyMarked = true;
+        }
+
+        AlertDialog.Builder b = new AlertDialog.Builder(this)
+                .setTitle(Lang.t(this, "Mark document", "Tandai dokumen"))
+                .setView(panel)
+                .setPositiveButton(Lang.t(this, "Save", "Simpan"), new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        AlbumStore.get(MediaGridActivity.this).setItemsMark(albumId, uris, et.getText().toString().trim());
+                        load();
+                        if (after != null) after.run();
+                    }
+                })
+                .setNegativeButton(Lang.t(this, "Cancel", "Batal"), null);
+        if (anyMarked) {
+            b.setNeutralButton(Lang.t(this, "Clear mark", "Hapus tanda"), new DialogInterface.OnClickListener() {
+                @Override
+                public void onClick(DialogInterface d, int w) {
+                    AlbumStore.get(MediaGridActivity.this).setItemsMark(albumId, uris, "");
+                    load();
+                    if (after != null) after.run();
+                }
+            });
+        }
+        b.show();
     }
 
     private void renameAlbum() {
@@ -666,6 +965,12 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
             case 13:
                 deleteAlbum();
                 return true;
+            case 14:
+                toggleMarkMode();
+                return true;
+            case 15:
+                toggleRotateMode();
+                return true;
             case 20:
                 toggleSort();
                 return true;
@@ -681,6 +986,14 @@ public class MediaGridActivity extends BaseActivity implements MediaAdapter.List
     public void onBackPressed() {
         if (reorderMode) {
             toggleReorderMode();
+            return;
+        }
+        if (markMode) {
+            toggleMarkMode();
+            return;
+        }
+        if (rotateMode) {
+            toggleRotateMode();
             return;
         }
         super.onBackPressed();

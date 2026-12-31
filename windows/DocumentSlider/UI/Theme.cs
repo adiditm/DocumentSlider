@@ -85,6 +85,8 @@ namespace DocumentSlider
         public static readonly Style BtnSoftTeal = ButtonStyle("#E0F2F1", "#00695C", "#C5EAE6", "#B2DFDB");
         public static readonly Style BtnSoftBlue = ButtonStyle("#E8F1FC", "#1E6FD9", "#D3E4FA", "#C5DCFA");
         public static readonly Style BtnSoftAmber = ButtonStyle("#FEF3C7", "#B45309", "#FDE68A", "#FCD34D");
+        public static readonly Style BtnSoftPurple = ButtonStyle("#F3E8FF", "#7C3AED", "#E9D5FF", "#D8B4FE");
+        public static readonly Style BtnPurple = ButtonStyle("#7C3AED", "White", "#6D28D9");
         public static readonly Style BtnSoftDanger = ButtonStyle("#FEE2E2", "#DC2626", "#FECACA", "#FCA5A5");
         public static readonly Style BtnSoftNeutral = ButtonStyle("#EDF1F5", "#334155", "#DCE4EC", "#CBD5E1");
 
@@ -194,6 +196,84 @@ namespace DocumentSlider
             win.Content = panel;
             win.Loaded += (s, e) => { box.Focus(); box.SelectAll(); };
             return win.ShowDialog() == true ? result : null;
+        }
+    }
+
+    /// <summary>Modal picker to add selected media items to an existing or newly created album.</summary>
+    public static class AlbumPickerDialog
+    {
+        public static Album Ask(Window owner, int itemCount)
+        {
+            Album picked = null;
+            var albums = AlbumStore.Instance.Albums;
+            var win = new Window
+            {
+                Title = "Tambahkan " + itemCount + " item ke album",
+                Owner = owner,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Width = 380,
+                Height = 420,
+                ResizeMode = ResizeMode.NoResize,
+                ShowInTaskbar = false,
+                Background = Theme.Surface
+            };
+            var root = new DockPanel { Margin = new Thickness(14) };
+
+            var newBtn = Theme.IconBtn(Icons.Add, "Album baru…", Theme.BtnPrimary, () =>
+            {
+                string name = Prompt.Ask(win, "Album baru", "Nama album:");
+                if (string.IsNullOrWhiteSpace(name)) return;
+                picked = AlbumStore.Instance.Create(name.Trim());
+                win.DialogResult = true;
+            });
+            newBtn.HorizontalContentAlignment = HorizontalAlignment.Center;
+            DockPanel.SetDock(newBtn, Dock.Top);
+            root.Children.Add(newBtn);
+
+            var cancel = Theme.IconBtn(Icons.Close, "Batal", Theme.BtnSoftNeutral, () => { win.DialogResult = false; });
+            cancel.IsCancel = true;
+            cancel.HorizontalAlignment = HorizontalAlignment.Right;
+            cancel.Margin = new Thickness(0, 10, 0, 0);
+            DockPanel.SetDock(cancel, Dock.Bottom);
+            root.Children.Add(cancel);
+
+            var lb = new ListBox
+            {
+                Margin = new Thickness(0, 10, 0, 0),
+                BorderBrush = Theme.BorderLight,
+                BorderThickness = new Thickness(1),
+                Background = Brushes.White
+            };
+            foreach (var a in albums)
+            {
+                lb.Items.Add(new ListBoxItem
+                {
+                    Tag = a,
+                    Content = a.Name + "  (" + a.Items.Count + ")",
+                    Padding = new Thickness(10, 8, 10, 8),
+                    FontSize = 13.5,
+                    Cursor = System.Windows.Input.Cursors.Hand
+                });
+            }
+            lb.MouseDoubleClick += (s, e) =>
+            {
+                if (lb.SelectedItem is ListBoxItem li && li.Tag is Album a)
+                {
+                    picked = a;
+                    win.DialogResult = true;
+                }
+            };
+            lb.SelectionChanged += (s, e) =>
+            {
+                if (lb.SelectedItem is ListBoxItem li && li.Tag is Album a)
+                {
+                    picked = a;
+                    win.DialogResult = true;
+                }
+            };
+            root.Children.Add(lb);
+            win.Content = root;
+            return win.ShowDialog() == true ? picked : null;
         }
     }
 

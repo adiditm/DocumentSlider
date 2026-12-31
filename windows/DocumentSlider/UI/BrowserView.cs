@@ -32,13 +32,17 @@ namespace DocumentSlider
         ImageSource thumb;
         int order;
 
-        public GridItem(MediaItem item, int order)
+        public int AlbumIndex { get; }
+        public string Name => Item.Name;
+        public string Mark => Item.Mark ?? "";
+        public Visibility MarkVis => string.IsNullOrEmpty(Item.Mark) ? Visibility.Collapsed : Visibility.Visible;
+
+        public GridItem(MediaItem item, int order, int albumIndex = -1)
         {
             Item = item;
             this.order = order;
+            AlbumIndex = albumIndex;
         }
-
-        public string Name => Item.Name;
         public ImageSource Thumb
         {
             get => thumb;
@@ -77,12 +81,15 @@ namespace DocumentSlider
         ListBox list;
         FilterBar filter;
         ComboBox folderCombo;
-        TextBlock status, empty, scopeLabel;
-        Button actionBtn, scopeClear, sortBtn;
+        TextBox searchBox;
+        TextBlock status, empty, scopeLabel, searchHint;
+        Button actionBtn, toAlbumBtn, rotateBtn, scopeClear, sortBtn, searchClearBtn;
         CheckBox subCheck;
         ProgressBar busy;
         readonly List<Button> selectionButtons = new List<Button>();
+        readonly List<Button> reorderButtons = new List<Button>();
         readonly DispatcherTimer thumbTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(60) };
+        readonly DispatcherTimer searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(90) };
 
         List<MediaItem> all = new List<MediaItem>();
         List<GridItem> shown = new List<GridItem>();
@@ -103,7 +110,8 @@ namespace DocumentSlider
             this.album = album;
             Build();
             thumbTimer.Tick += (s, e) => { thumbTimer.Stop(); RequestVisibleThumbs(); };
-            Unloaded += (s, e) => { thumbTimer.Stop(); };
+            searchTimer.Tick += (s, e) => { searchTimer.Stop(); ApplyFilter(); };
+            Unloaded += (s, e) => { thumbTimer.Stop(); searchTimer.Stop(); };
         }
 
         // ------------------------------------------------------------------ UI
@@ -153,11 +161,12 @@ namespace DocumentSlider
                         Foreground = Brushes.Gray,
                         Margin = new Thickness(6, 0, 8, 0)
                     });
-                    row2.Children.Add(SelBtn(Icons.First, "Awal", Theme.BtnSoftAmber, () => MoveSelection(i => 0)));
-                    row2.Children.Add(SelBtn(Icons.Prev, "Maju", Theme.BtnSoftNeutral, () => MoveSelection(i => i - 1), "Geser satu posisi ke depan"));
-                    row2.Children.Add(SelBtn(Icons.Next, "Mundur", Theme.BtnSoftNeutral, () => MoveSelection(i => i + 1), "Geser satu posisi ke belakang"));
-                    row2.Children.Add(SelBtn(Icons.Last, "Akhir", Theme.BtnSoftAmber, () => MoveSelection(i => int.MaxValue)));
-                    row2.Children.Add(SelBtn(Icons.Number, "Ke nomor…", Theme.BtnSoftBlue, MoveToNumber));
+                    row2.Children.Add(ReorderBtn(Icons.First, "Awal", Theme.BtnSoftAmber, () => MoveSelection(i => 0)));
+                    row2.Children.Add(ReorderBtn(Icons.Prev, "Maju", Theme.BtnSoftNeutral, () => MoveSelection(i => i - 1), "Geser satu posisi ke depan"));
+                    row2.Children.Add(ReorderBtn(Icons.Next, "Mundur", Theme.BtnSoftNeutral, () => MoveSelection(i => i + 1), "Geser satu posisi ke belakang"));
+                    row2.Children.Add(ReorderBtn(Icons.Last, "Akhir", Theme.BtnSoftAmber, () => MoveSelection(i => int.MaxValue)));
+                    row2.Children.Add(ReorderBtn(Icons.Number, "Ke nomor…", Theme.BtnSoftBlue, MoveToNumber));
+                    row2.Children.Add(SelBtn(Icons.Label, "Tandai…", Theme.BtnSoftPurple, MarkSelected, "Beri tanda teks untuk membedakan nama file yang sama"));
                     row2.Children.Add(SelBtn(Icons.Delete, "Keluarkan dari album", Theme.BtnSoftDanger, RemoveSelected, "File asli tidak dihapus (Delete)"));
                     tools.Children.Add(row2);
                     break;
@@ -210,11 +219,76 @@ namespace DocumentSlider
                     break;
             }
 
+            // ---- search box row (all modes: Folder, Album, Pickers)
+            var searchBorder = new Border
+            {
+                Margin = new Thickness(8, 2, 8, 6),
+                Background = Theme.Surface,
+                BorderBrush = Theme.BorderLight,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(8, 3, 4, 3)
+            };
+            var searchDock = new DockPanel { LastChildFill = true };
+            var searchIcon = Icons.Make(Icons.FileSearch, 15, Brushes.Gray);
+            searchIcon.Margin = new Thickness(0, 0, 7, 0);
+            searchIcon.VerticalAlignment = VerticalAlignment.Center;
+            DockPanel.SetDock(searchIcon, Dock.Left);
+            searchDock.Children.Add(searchIcon);
+
+            searchClearBtn = new Button
+            {
+                Content = "✕",
+                Padding = new Thickness(6, 1, 6, 1),
+                Margin = new Thickness(4, 0, 0, 0),
+                Background = Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                Foreground = Brushes.Gray,
+                FontWeight = FontWeights.Bold,
+                Cursor = Cursors.Hand,
+                Visibility = Visibility.Collapsed,
+                ToolTip = "Hapus pencarian"
+            };
+            searchClearBtn.Click += (s, e) => { searchBox.Text = ""; searchBox.Focus(); };
+            DockPanel.SetDock(searchClearBtn, Dock.Right);
+            searchDock.Children.Add(searchClearBtn);
+
+            var searchGrid = new Grid { VerticalAlignment = VerticalAlignment.Center };
+            searchHint = new TextBlock
+            {
+                Text = mode == BrowserMode.Album ? "Cari nama file atau tanda…" : "Cari nama file…",
+                Foreground = Brushes.Gray,
+                FontSize = 13,
+                VerticalAlignment = VerticalAlignment.Center,
+                IsHitTestVisible = false,
+                Margin = new Thickness(2, 0, 0, 0)
+            };
+            searchBox = new TextBox
+            {
+                Background = Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                FontSize = 13,
+                VerticalContentAlignment = VerticalAlignment.Center
+            };
+            searchBox.TextChanged += (s, e) =>
+            {
+                bool has = !string.IsNullOrEmpty(searchBox.Text);
+                searchHint.Visibility = has ? Visibility.Collapsed : Visibility.Visible;
+                searchClearBtn.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
+                searchTimer.Stop();
+                searchTimer.Start();
+            };
+            searchGrid.Children.Add(searchHint);
+            searchGrid.Children.Add(searchBox);
+            searchDock.Children.Add(searchGrid);
+            searchBorder.Child = searchDock;
+            tools.Children.Add(searchBorder);
+
             tools.Children.Add(new Border { Height = 1, Background = Theme.BorderLight });
             DockPanel.SetDock(tools, Dock.Top);
             root.Children.Add(tools);
 
-            // ---- bottom bar (status, pick action)
+            // ---- bottom bar (status, album/rotate/pick actions)
             var bottom = new DockPanel { Background = Brushes.White, LastChildFill = true };
             var bline = new Border { Height = 1, Background = Theme.BorderLight };
             DockPanel.SetDock(bline, Dock.Top);
@@ -229,6 +303,23 @@ namespace DocumentSlider
                 DockPanel.SetDock(actionBtn, Dock.Right);
                 bottom.Children.Add(actionBtn);
             }
+            if (mode == BrowserMode.Folder || mode == BrowserMode.PickForOpen)
+            {
+                toAlbumBtn = Theme.IconBtn(Icons.Album, "Ke album…", Theme.BtnSoftPurple, AddSelectedToAlbum,
+                    "Tambahkan file terpilih ke album");
+                toAlbumBtn.Padding = new Thickness(12, 6, 12, 6);
+                toAlbumBtn.Margin = new Thickness(4, 6, 4, 6);
+                toAlbumBtn.IsEnabled = false;
+                DockPanel.SetDock(toAlbumBtn, Dock.Right);
+                bottom.Children.Add(toAlbumBtn);
+            }
+            rotateBtn = Theme.IconBtn(Icons.Rotate, "Putar…", Theme.BtnSoftBlue, RotateSelected,
+                "Putar gambar / PDF permanen ke disk");
+            rotateBtn.Padding = new Thickness(12, 6, 12, 6);
+            rotateBtn.Margin = new Thickness(4, 6, 4, 6);
+            rotateBtn.IsEnabled = false;
+            DockPanel.SetDock(rotateBtn, Dock.Right);
+            bottom.Children.Add(rotateBtn);
             bottom.Children.Add(status);
             DockPanel.SetDock(bottom, Dock.Bottom);
             root.Children.Add(bottom);
@@ -245,7 +336,11 @@ namespace DocumentSlider
                     "<Grid Width=\"" + Cell + "\" Height=\"" + Cell + "\" Background=\"#D5D8DC\" ToolTip=\"{Binding Tip}\">" +
                     "<Image Source=\"{Binding Thumb}\" Stretch=\"UniformToFill\" RenderOptions.BitmapScalingMode=\"HighQuality\"/>" +
                     "<TextBlock Text=\"File tidak ditemukan\" Visibility=\"{Binding MissingVis}\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\" Foreground=\"#555\"/>" +
-                    "<Border VerticalAlignment=\"Bottom\" Background=\"#99000000\" Padding=\"6,3\"><TextBlock Text=\"{Binding Name}\" Foreground=\"White\" FontSize=\"12\" TextTrimming=\"CharacterEllipsis\"/></Border>" +
+                    "<StackPanel VerticalAlignment=\"Bottom\">" +
+                    "<Border HorizontalAlignment=\"Left\" Margin=\"5,0,5,3\" Background=\"#E6D97706\" CornerRadius=\"3\" Padding=\"6,1\" Visibility=\"{Binding MarkVis}\">" +
+                    "<TextBlock Text=\"{Binding Mark}\" Foreground=\"White\" FontSize=\"11\" FontWeight=\"SemiBold\" MaxWidth=\"156\" TextTrimming=\"CharacterEllipsis\"/></Border>" +
+                    "<Border Background=\"#99000000\" Padding=\"6,3\"><TextBlock Text=\"{Binding Name}\" Foreground=\"White\" FontSize=\"12\" TextTrimming=\"CharacterEllipsis\"/></Border>" +
+                    "</StackPanel>" +
                     "<Border HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\" Margin=\"5\" Background=\"{Binding BadgeBrush}\" CornerRadius=\"3\" Padding=\"6,1\" Visibility=\"{Binding BadgeVis}\">" +
                     "<TextBlock Text=\"{Binding Badge}\" Foreground=\"White\" FontSize=\"11\" FontWeight=\"Bold\"/></Border>" +
                     "<Border HorizontalAlignment=\"Right\" VerticalAlignment=\"Top\" Margin=\"5\" Background=\"#E6004D40\" CornerRadius=\"11\" MinWidth=\"22\" Height=\"22\" Padding=\"6,0\" Visibility=\"{Binding OrderVis}\">" +
@@ -502,50 +597,95 @@ namespace DocumentSlider
         void ApplyFilter()
         {
             if (list == null) return;
-            IEnumerable<MediaItem> q = all;
-            if (mode != BrowserMode.Album)
+            string query = (searchBox?.Text ?? "").Trim();
+            string[] tokens = query.Length == 0 ? null : query.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+
+            if (mode == BrowserMode.Album)
+            {
+                var filtered = new List<GridItem>(all.Count);
+                for (int i = 0; i < all.Count; i++)
+                {
+                    var m = all[i];
+                    if (tokens != null && !MatchesTokens(m, tokens, true)) continue;
+                    filtered.Add(new GridItem(m, i + 1, i));
+                }
+                shown = filtered;
+            }
+            else
             {
                 int mask = filter.Mask;
-                q = q.Where(m => (m.Kind & mask) != 0);
-            }
-            if (IsPick && folderCombo?.SelectedValue is string key && key.Length > 0)
-                q = q.Where(m => string.Equals(m.Folder, key, StringComparison.OrdinalIgnoreCase));
-            var l = q.ToList();
-            if (mode == BrowserMode.Folder)
-            {
-                l.Sort(MediaItem.ByName);
-                if (sortDesc) l.Reverse();
-            }
-            else if (IsPick)
-            {
-                l.Sort(MediaItem.ByFolderThenName);
+                IEnumerable<MediaItem> q = all.Where(m => (m.Kind & mask) != 0);
+                if (IsPick && folderCombo?.SelectedValue is string key && key.Length > 0)
+                    q = q.Where(m => string.Equals(m.Folder, key, StringComparison.OrdinalIgnoreCase));
+                if (tokens != null)
+                    q = q.Where(m => MatchesTokens(m, tokens, false));
+
+                var l = q.ToList();
+                if (mode == BrowserMode.Folder)
+                {
+                    l.Sort(MediaItem.ByName);
+                    if (sortDesc) l.Reverse();
+                }
+                else if (IsPick)
+                {
+                    l.Sort(MediaItem.ByFolderThenName);
+                }
+                shown = l.Select(m => new GridItem(m, 0, -1)).ToList();
             }
 
-            int n = 1;
-            shown = l.Select(m => new GridItem(m, mode == BrowserMode.Album ? n++ : 0)).ToList();
             list.ItemsSource = shown;
             if (shown.Count > 0) list.ScrollIntoView(shown[0]);
+            if (mode == BrowserMode.Album) list.AllowDrop = tokens == null;
 
             Title = baseTitle + (mode == BrowserMode.Folder || mode == BrowserMode.Album ? "  (" + shown.Count + ")" : "");
             main.RefreshTitle();
 
-            if (mode == BrowserMode.Album)
+            if (tokens != null)
+                empty.Text = "Tidak ada hasil untuk \"" + query + "\".\nCoba kata kunci lain atau klik ✕.";
+            else if (mode == BrowserMode.Album)
                 empty.Text = "Album masih kosong.\nKlik \"＋ Tambah media\" untuk mencari gambar / PDF / dokumen.";
             else if (IsPick)
                 empty.Text = "Tidak ada file ditemukan.\nCoba ubah filter jenis / folder di atas, atau \"⋯\" → Pindai ulang.";
             else
                 empty.Text = "Tidak ada gambar, PDF, atau dokumen di folder ini.\nCoba aktifkan filter jenis file atau \"Sertakan subfolder\".";
             empty.Visibility = shown.Count == 0 && busy.Visibility != Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
-            status.Text = shown.Count + " file" + (all.Count != shown.Count && mode != BrowserMode.Album ? "  (dari " + all.Count + ")" : "");
+            status.Text = shown.Count + " file" + (all.Count != shown.Count ? "  (dari " + all.Count + ")" : "");
             OnSelectionChanged();
             ScheduleThumbs();
+        }
+
+        static bool MatchesTokens(MediaItem m, string[] tokens, bool includeMark)
+        {
+            string haystack = includeMark && !string.IsNullOrEmpty(m.Mark)
+                ? m.Name + " " + m.Mark
+                : m.Name;
+            for (int i = 0; i < tokens.Length; i++)
+            {
+                if (haystack.IndexOf(tokens[i], StringComparison.OrdinalIgnoreCase) < 0)
+                    return false;
+            }
+            return true;
+        }
+
+        Button ReorderBtn(Geometry icon, string text, Style style, Action click, string tip = null)
+        {
+            var b = SelBtn(icon, text, style, click, tip);
+            reorderButtons.Add(b);
+            return b;
         }
 
         void OnSelectionChanged()
         {
             if (list == null) return;
             int n = list.SelectedItems.Count;
+            bool hasSearch = !string.IsNullOrWhiteSpace(searchBox?.Text);
             foreach (var b in selectionButtons) b.IsEnabled = n > 0;
+            if (hasSearch)
+            {
+                foreach (var b in reorderButtons) b.IsEnabled = false;
+            }
+            if (toAlbumBtn != null) toAlbumBtn.IsEnabled = n > 0;
+            if (rotateBtn != null) rotateBtn.IsEnabled = Selected().Any(g => MediaRotator.CanRotate(g.Item));
             if (actionBtn != null)
             {
                 actionBtn.IsEnabled = n > 0;
@@ -657,10 +797,144 @@ namespace DocumentSlider
 
         void RemoveSelected()
         {
-            var idx = Selected().Select(g => shown.IndexOf(g)).ToList();
+            var idx = Selected().Select(g => g.AlbumIndex).Where(i => i >= 0).ToList();
             if (idx.Count == 0) return;
             AlbumStore.Instance.Remove(album, idx);
             LoadAlbum();
+        }
+
+        void MarkSelected()
+        {
+            if (mode != BrowserMode.Album) return;
+            var sel = Selected().Where(g => g.AlbumIndex >= 0).ToList();
+            if (sel.Count == 0) return;
+
+            string common = sel[0].Item.Mark ?? "";
+            foreach (var g in sel)
+            {
+                if (!string.Equals(common, g.Item.Mark ?? "", StringComparison.Ordinal))
+                {
+                    common = "";
+                    break;
+                }
+            }
+
+            string folderInfo = sel.Count == 1
+                ? "File: " + sel[0].Item.Name + "\nFolder: " + sel[0].Item.Folder
+                : sel.Count + " item dipilih";
+
+            string chosen = null;
+            bool clear = false;
+            var win = new Window
+            {
+                Title = "Tandai Dokumen",
+                Width = 430,
+                SizeToContent = SizeToContent.Height,
+                ResizeMode = ResizeMode.NoResize,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Owner = main,
+                Background = Brushes.White
+            };
+            var sp = new StackPanel { Margin = new Thickness(16) };
+            sp.Children.Add(new TextBlock
+            {
+                Text = folderInfo,
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = Brushes.DimGray,
+                FontSize = 12,
+                Margin = new Thickness(0, 0, 0, 10)
+            });
+            sp.Children.Add(new TextBlock
+            {
+                Text = "Tanda teks (mis. versi, sumber folder, atau nada):",
+                FontSize = 13,
+                Margin = new Thickness(0, 0, 0, 6)
+            });
+            var tb = new TextBox
+            {
+                Text = common,
+                FontSize = 14,
+                Padding = new Thickness(8, 5, 8, 5),
+                Margin = new Thickness(0, 0, 0, 12)
+            };
+            sp.Children.Add(tb);
+
+            var row = new DockPanel { LastChildFill = false };
+            var clearBtn = Theme.IconBtn(Icons.Close, "Hapus tanda", Theme.BtnSoftDanger, () =>
+            {
+                clear = true;
+                win.DialogResult = true;
+            });
+            clearBtn.Visibility = sel.Any(g => !string.IsNullOrEmpty(g.Item.Mark)) ? Visibility.Visible : Visibility.Collapsed;
+            DockPanel.SetDock(clearBtn, Dock.Left);
+            row.Children.Add(clearBtn);
+
+            var okBtn = Theme.IconBtn(Icons.Check, "Simpan", Theme.BtnPrimary, () =>
+            {
+                chosen = tb.Text;
+                win.DialogResult = true;
+            });
+            okBtn.IsDefault = true;
+            okBtn.Margin = new Thickness(8, 0, 0, 0);
+            DockPanel.SetDock(okBtn, Dock.Right);
+
+            var cancelBtn = Theme.Btn("Batal", Theme.BtnSoftNeutral, () => win.DialogResult = false);
+            cancelBtn.IsCancel = true;
+            DockPanel.SetDock(cancelBtn, Dock.Right);
+
+            row.Children.Add(okBtn);
+            row.Children.Add(cancelBtn);
+            sp.Children.Add(row);
+
+            win.Content = sp;
+            win.Loaded += (s, e) => { tb.SelectAll(); tb.Focus(); };
+            if (win.ShowDialog() != true) return;
+
+            var idx = sel.Select(g => g.AlbumIndex).ToList();
+            AlbumStore.Instance.SetMark(album, idx, clear ? "" : chosen);
+            LoadAlbum();
+            main.ShowToast(clear || string.IsNullOrWhiteSpace(chosen) ? "Tanda dihapus" : "Tanda disimpan");
+        }
+
+        void AddSelectedToAlbum()
+        {
+            var items = Selected().Select(g => g.Item).Where(m => m.Exists).ToList();
+            if (items.Count == 0) return;
+            var target = AlbumPickerDialog.Ask(main, items.Count);
+            if (target == null) return;
+            AddToAlbum(target, items);
+        }
+
+        void RotateSelected()
+        {
+            var targets = Selected().Select(g => g.Item).Where(MediaRotator.CanRotate).ToList();
+            if (targets.Count == 0) return;
+            if (!RotateDialog.Show(main, targets, -1)) return;
+            RefreshAfterRotate(targets);
+            main.ShowToast("Rotasi disimpan");
+        }
+
+        void RefreshAfterRotate(IList<MediaItem> targets)
+        {
+            var paths = new HashSet<string>(targets.Select(t => t.Path), StringComparer.OrdinalIgnoreCase);
+            foreach (var p in paths)
+            {
+                Thumbs.Invalidate(p);
+                PdfDoc.InvalidateCache(p);
+            }
+            if (mode == BrowserMode.Album)
+            {
+                all = AlbumStore.Instance.Resolve(album);
+            }
+            else
+            {
+                for (int i = 0; i < all.Count; i++)
+                {
+                    if (paths.Contains(all[i].Path))
+                        all[i] = MediaItem.FromPath(all[i].Path, all[i].Kind, all[i].Mark);
+                }
+            }
+            ApplyFilter();
         }
 
         /// <summary>Moves the selected items so that the first one lands at <paramref name="target"/>(current first index).</summary>
@@ -723,7 +997,7 @@ namespace DocumentSlider
 
         void OnDrop(object sender, DragEventArgs e)
         {
-            if (!e.Data.GetDataPresent("DocSliderItems")) return;
+            if (!list.AllowDrop || !e.Data.GetDataPresent("DocSliderItems")) return;
             var idx = Selected().Select(g => shown.IndexOf(g)).Where(i => i >= 0).OrderBy(i => i).ToList();
             if (idx.Count == 0) return;
             var c = Theme.FindAncestor<ListBoxItem>(e.OriginalSource as DependencyObject);
@@ -779,6 +1053,17 @@ namespace DocumentSlider
                 var rem = new MenuItem { Header = "Keluarkan dari album", Icon = Icons.Make(Icons.Delete, 14, Theme.Danger) };
                 rem.Click += (s, e) => RemoveSelected();
                 menu.Items.Add(rem);
+
+                var markMi = new MenuItem { Header = "Tandai…", Icon = Icons.Make(Icons.Label, 14, Theme.Purple) };
+                markMi.Click += (s, e) => MarkSelected();
+                menu.Items.Add(markMi);
+            }
+
+            if (sel.Any(g => MediaRotator.CanRotate(g.Item)))
+            {
+                var rotMi = new MenuItem { Header = "Putar…", Icon = Icons.Make(Icons.Rotate, 14, Theme.Blue) };
+                rotMi.Click += (s, e) => RotateSelected();
+                menu.Items.Add(rotMi);
             }
 
             var show = new MenuItem { Header = "Tampilkan di Explorer", Icon = Icons.Make(Icons.External, 14, Theme.Blue) };

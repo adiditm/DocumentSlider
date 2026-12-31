@@ -16,8 +16,16 @@ namespace DocumentSlider
 
         public static async Task<PdfDocument> OpenAsync(string path)
         {
-            var file = await StorageFile.GetFileFromPathAsync(path).AsTask().ConfigureAwait(false);
-            return await PdfDocument.LoadFromFileAsync(file).AsTask().ConfigureAwait(false);
+            byte[] bytes = await File.ReadAllBytesAsync(path).ConfigureAwait(false);
+            var ms = new InMemoryRandomAccessStream();
+            using (var writer = new DataWriter(ms.GetOutputStreamAt(0)))
+            {
+                writer.WriteBytes(bytes);
+                await writer.StoreAsync().AsTask().ConfigureAwait(false);
+                writer.DetachStream();
+            }
+            ms.Seek(0);
+            return await PdfDocument.LoadFromStreamAsync(ms).AsTask().ConfigureAwait(false);
         }
 
         static readonly object CacheLock = new object();
@@ -34,6 +42,18 @@ namespace DocumentSlider
                 cachedPath = path;
                 cachedOpen = OpenAsync(path);
                 return cachedOpen;
+            }
+        }
+
+        public static void InvalidateCache(string path = null)
+        {
+            lock (CacheLock)
+            {
+                if (path == null || string.Equals(cachedPath, path, StringComparison.OrdinalIgnoreCase))
+                {
+                    cachedPath = null;
+                    cachedOpen = null;
+                }
             }
         }
 

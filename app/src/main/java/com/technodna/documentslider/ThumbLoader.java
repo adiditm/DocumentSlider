@@ -12,8 +12,11 @@ import android.util.LruCache;
 import android.widget.ImageView;
 
 import java.io.InputStream;
+import java.lang.ref.WeakReference;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingDeque;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /** Async thumbnails (images + first page of PDFs) and full-size image decoding. */
 public final class ThumbLoader {
@@ -26,7 +29,14 @@ public final class ThumbLoader {
 
     private final Context app;
     private final LruCache<String, Bitmap> cache;
-    private final ExecutorService ex = Executors.newFixedThreadPool(3);
+    // LIFO queue so fast scrolling across 1,000+ PDFs prioritizes currently visible thumbnails first
+    private final ExecutorService ex = new ThreadPoolExecutor(
+            3, 3, 0L, TimeUnit.MILLISECONDS, new LinkedBlockingDeque<Runnable>() {
+        @Override
+        public boolean offer(Runnable r) {
+            return offerFirst(r);
+        }
+    });
 
     private ThumbLoader(Context app) {
         this.app = app;
@@ -39,6 +49,14 @@ public final class ThumbLoader {
         };
     }
 
+    public void evictUri(String uri) {
+        if (uri == null) return;
+        String prefix = uri + "@";
+        for (String key : cache.snapshot().keySet()) {
+            if (key.startsWith(prefix)) cache.remove(key);
+        }
+    }
+
     public void load(final MediaItem item, final ImageView iv, final int size) {
         final String key = item.uri + "@" + size;
         iv.setTag(R.id.tag_key, key);
@@ -48,21 +66,27 @@ public final class ThumbLoader {
             return;
         }
         iv.setImageDrawable(null);
+        final WeakReference<ImageView> ivRef = new WeakReference<>(iv);
         ex.execute(new Runnable() {
             @Override
             public void run() {
-                if (!key.equals(iv.getTag(R.id.tag_key))) return; // view was recycled for another item
-                Bitmap b = item.pdf ? pdfThumb(app, item.uriObj(), size)
-                        : item.doc ? docThumb(item, size) : decode(app, item.uriObj(), size, true);
-                if (b == null) return;
-                cache.put(key, b);
-                final Bitmap res = b;
-                Bg.UI.post(new Runnable() {
-                    @Override
-                    public void run() {
-                        if (key.equals(iv.getTag(R.id.tag_key))) iv.setImageBitmap(res);
-                    }
-                });
+                try {
+                    ImageView target = ivRef.get();
+                    if (target == null || !key.equals(target.getTag(R.id.tag_key))) return; // recycled
+                    Bitmap b = item.pdf ? pdfThumb(app, item.uriObj(), size)
+                            : item.doc ? docThumb(item, size) : decode(app, item.uriObj(), size, true);
+                    if (b == null) return;
+                    cache.put(key, b);
+                    final Bitmap res = b;
+                    Bg.UI.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            ImageView v = ivRef.get();
+                            if (v != null && key.equals(v.getTag(R.id.tag_key))) v.setImageBitmap(res);
+                        }
+                    });
+                } catch (Throwable ignored) {
+                }
             }
         });
     }

@@ -121,6 +121,37 @@ public final class AnnotationStore {
         return list != null && !list.isEmpty();
     }
 
+    /** Rotates normalized [0..1] annotation coordinates clockwise by {@code deltaDeg} (90/180/270). */
+    public synchronized void rotateStrokes(String docKey, int pageOrAll, int deltaDeg) {
+        int deg = ((deltaDeg % 360) + 360) % 360;
+        if (docKey == null || docKey.isEmpty() || deg == 0) return;
+        Map<Integer, List<Stroke>> doc = ensureLoaded(docKey);
+        if (doc.isEmpty()) return;
+        boolean changed = false;
+        for (Map.Entry<Integer, List<Stroke>> e : doc.entrySet()) {
+            if (pageOrAll >= 0 && e.getKey() != pageOrAll) continue;
+            List<Stroke> list = e.getValue();
+            if (list == null || list.isEmpty()) continue;
+            for (Stroke s : list) {
+                for (float[] pt : s.points) {
+                    float x = pt[0], y = pt[1];
+                    if (deg == 90) {
+                        pt[0] = clamp01(1f - y);
+                        pt[1] = clamp01(x);
+                    } else if (deg == 180) {
+                        pt[0] = clamp01(1f - x);
+                        pt[1] = clamp01(1f - y);
+                    } else if (deg == 270) {
+                        pt[0] = clamp01(y);
+                        pt[1] = clamp01(1f - x);
+                    }
+                }
+            }
+            changed = true;
+        }
+        if (changed) scheduleSave(docKey, doc);
+    }
+
     private Map<Integer, List<Stroke>> ensureLoaded(String docKey) {
         Map<Integer, List<Stroke>> doc = cache.get(docKey);
         if (doc != null) return doc;

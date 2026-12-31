@@ -25,8 +25,9 @@ namespace DocumentSlider
         public int Kind { get; }
         public DateTime Modified { get; }
         public bool Exists { get; }
+        public string Mark { get; }
 
-        MediaItem(string path, int kind, DateTime modified, bool exists)
+        MediaItem(string path, int kind, DateTime modified, bool exists, string mark)
         {
             Path = path;
             Name = System.IO.Path.GetFileName(path);
@@ -34,6 +35,7 @@ namespace DocumentSlider
             Kind = kind;
             Modified = modified;
             Exists = exists;
+            Mark = mark?.Trim() ?? "";
         }
 
         public string Extension => System.IO.Path.GetExtension(Name).ToLowerInvariant();
@@ -52,22 +54,17 @@ namespace DocumentSlider
         /// <summary>Supported type and not a Word lock/temp file (~$xxx.docx).</summary>
         public static bool IsSupported(string name) => !name.StartsWith("~$", StringComparison.Ordinal) && KindOf(name) != 0;
 
-        public static MediaItem FromPath(string path)
-        {
-            return FromPath(path, KindOf(path));
-        }
-
-        public static MediaItem FromPath(string path, int kind)
+        public static MediaItem FromPath(string path, int kind = 0, string mark = null)
         {
             if (kind == 0) kind = KindOf(path);
             try
             {
                 var fi = new FileInfo(path);
-                return new MediaItem(path, kind, fi.Exists ? fi.LastWriteTime : DateTime.MinValue, fi.Exists);
+                return new MediaItem(path, kind, fi.Exists ? fi.LastWriteTime : DateTime.MinValue, fi.Exists, mark);
             }
             catch
             {
-                return new MediaItem(path, kind, DateTime.MinValue, false);
+                return new MediaItem(path, kind, DateTime.MinValue, false, mark);
             }
         }
 

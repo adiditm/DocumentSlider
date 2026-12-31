@@ -10,6 +10,7 @@ namespace DocumentSlider
     {
         public string P { get; set; }   // full path
         public int K { get; set; }      // kind
+        public string M { get; set; }   // optional user text mark
     }
 
     public sealed class Album
@@ -118,9 +119,28 @@ namespace DocumentSlider
             return pos;
         }
 
+        public void SetMark(Album a, IEnumerable<int> indices, string mark)
+        {
+            string trimmed = mark?.Trim() ?? "";
+            bool changed = false;
+            foreach (int i in indices.Distinct())
+            {
+                if (i >= 0 && i < a.Items.Count)
+                {
+                    string next = trimmed.Length == 0 ? null : trimmed;
+                    if (!string.Equals(a.Items[i].M, next, StringComparison.Ordinal))
+                    {
+                        a.Items[i].M = next;
+                        changed = true;
+                    }
+                }
+            }
+            if (changed) Save();
+        }
+
         public List<MediaItem> Resolve(Album a)
         {
-            return a.Items.Select(e => MediaItem.FromPath(e.P, e.K)).ToList();
+            return a.Items.Select(e => MediaItem.FromPath(e.P, e.K, e.M)).ToList();
         }
     }
 }

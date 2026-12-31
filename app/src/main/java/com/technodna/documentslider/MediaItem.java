@@ -23,8 +23,13 @@ public final class MediaItem {
     public final boolean pdf;
     public final boolean doc;
     public final long modified;
+    public final String mark;
 
     public MediaItem(String uri, String name, String folder, int kind, long modified) {
+        this(uri, name, folder, kind, modified, "");
+    }
+
+    public MediaItem(String uri, String name, String folder, int kind, long modified, String mark) {
         this.uri = uri;
         this.name = name;
         this.folder = folder == null ? "" : folder;
@@ -32,6 +37,11 @@ public final class MediaItem {
         this.pdf = kind == KIND_PDF;
         this.doc = kind == KIND_DOC;
         this.modified = modified;
+        this.mark = mark == null ? "" : mark.trim();
+    }
+
+    public MediaItem withMark(String mark) {
+        return new MediaItem(uri, name, folder, kind, modified, mark);
     }
 
     public Uri uriObj() {

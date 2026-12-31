@@ -28,6 +28,12 @@ namespace DocumentSlider
             return Load(path, maxEdge, false);
         }
 
+        /// <summary>Full-resolution image with EXIF orientation applied (used before permanent disk rotation).</summary>
+        public static BitmapSource LoadFullOriented(string path)
+        {
+            return Load(path, int.MaxValue, false);
+        }
+
         static BitmapSource Load(string path, int limit, bool shorterSide)
         {
             int w, h, orient;

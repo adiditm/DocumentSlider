@@ -52,7 +52,7 @@ namespace DocumentSlider
         readonly Grid host = new Grid { Background = new SolidColorBrush(Color.FromRgb(0x1A, 0x1A, 0x1A)), ClipToBounds = true };
         readonly Border toolbar, annBar;
         readonly TextBlock nameText;
-        readonly Button prevBtn, nextBtn, modeBtn, annotateBtn;
+        readonly Button prevBtn, nextBtn, rotateBtn, modeBtn, annotateBtn;
         readonly List<(Button btn, Ellipse ring, Color col)> swatches = new List<(Button, Ellipse, Color)>();
         readonly List<(Button btn, double w)> widthBtns = new List<(Button, double)>();
         readonly Ellipse customDot;
@@ -97,7 +97,8 @@ namespace DocumentSlider
             modeBtn.Visibility = anyPdf ? Visibility.Visible : Visibility.Collapsed;
             UpdateModeButton();
             annotateBtn = Theme.IconBtn(Icons.Edit, "Anotasi", Theme.OnDark, () => SetAnnotating(!annotating), "Mode anotasi / pensil (A)", 15);
-            foreach (var b in new[] { close, full, fit, zoomIn, zoomOut, modeBtn, annotateBtn }) { DockPanel.SetDock(b, Dock.Right); bar.Children.Add(b); }
+            rotateBtn = Theme.IconBtn(Icons.Rotate, "Putar", Theme.OnDark, RotateCurrent, "Putar halaman atau gambar secara permanen (R)", 15);
+            foreach (var b in new[] { close, full, fit, zoomIn, zoomOut, modeBtn, rotateBtn, annotateBtn }) { DockPanel.SetDock(b, Dock.Right); bar.Children.Add(b); }
             nameText = new TextBlock
             {
                 Foreground = Brushes.White,
@@ -171,12 +172,47 @@ namespace DocumentSlider
             var it = items[index];
             var pv = current as PdfPageView;
             bool pages = pv != null && pv.Count > 0;
-            string t = it.Name + "     •     " + (index + 1) + " / " + items.Count;
+            string markPart = string.IsNullOrEmpty(it.Mark) ? "" : "  [" + it.Mark + "]";
+            string t = it.Name + markPart + "     •     " + (index + 1) + " / " + items.Count;
             if (pages) t += "     •     Halaman " + (pv.Page + 1) + " / " + pv.Count;
             nameText.Text = t;
-            Title = it.Name + " – Document Slider";
+            Title = it.Name + markPart + " – Document Slider";
             prevBtn.IsEnabled = index > 0 || (pages && pv.Page > 0);
             nextBtn.IsEnabled = index < items.Count - 1 || (pages && pv.Page < pv.Count - 1);
+            rotateBtn.Visibility = (!annotating && MediaRotator.CanRotate(it)) ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        void RotateCurrent()
+        {
+            if (index < 0 || index >= items.Count) return;
+            var it = items[index];
+            if (!MediaRotator.CanRotate(it)) return;
+
+            int targetPage = -1;
+            int resumePage = 0;
+            if (current is PdfPageView pv)
+            {
+                targetPage = Math.Max(0, pv.Page);
+                resumePage = targetPage;
+            }
+            else if (current is PdfDocView dv)
+            {
+                targetPage = dv.CurrentPage;
+                resumePage = Math.Max(0, targetPage);
+            }
+
+            bool saved = RotateDialog.Show(this, new[] { it }, it.Kind == Kinds.Pdf ? targetPage : -1, async () =>
+            {
+                current?.Release();
+                PdfDoc.InvalidateCache(it.Path);
+                await System.Threading.Tasks.Task.CompletedTask;
+            });
+
+            if (saved)
+            {
+                items[index] = MediaItem.FromPath(it.Path, it.Kind, it.Mark);
+                ShowIndex(index, 0, resumePage, true);
+            }
         }
 
         void ShowIndex(int i, int dir, int page, bool force)
@@ -265,6 +301,8 @@ namespace DocumentSlider
                     ToggleFullscreen(); return true;
                 case "A":
                     SetAnnotating(!annotating); return true;
+                case "R":
+                    if (!annotating) RotateCurrent(); return true;
                 case "CtrlZ":
                     if (annotating) { current?.UndoAnnotation(); return true; }
                     return false;
@@ -474,6 +512,7 @@ namespace DocumentSlider
             Theme.SetIconBtn(annotateBtn, Icons.Edit, on ? "Anotasi (Aktif)" : "Anotasi", 15);
             current?.SetAnnotationMode(on, penColor, penWidth);
             RefreshAnnotationBar();
+            UpdateChrome();
         }
 
         void SetPenColor(Color col)

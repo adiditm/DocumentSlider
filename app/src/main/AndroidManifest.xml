@@ -24,13 +24,17 @@
 
         <activity
             android:name=".FolderBrowserActivity"
-            android:label="Browse Folders" />
+            android:label="Browse Folders"
+            android:windowSoftInputMode="stateHidden" />
 
-        <activity android:name=".MediaGridActivity" />
+        <activity
+            android:name=".MediaGridActivity"
+            android:windowSoftInputMode="stateHidden" />
 
         <activity
             android:name=".PickerActivity"
-            android:label="Select Media" />
+            android:label="Select Media"
+            android:windowSoftInputMode="stateHidden" />
 
         <activity
             android:name=".AlbumListActivity"
